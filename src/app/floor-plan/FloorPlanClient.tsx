@@ -90,7 +90,7 @@ export default function FloorPlanClient({
     return format(new Date(), "yyyy-MM-dd'T'HH:mm");
   });
 
-  const { isLoggedIn, isSupervisorOrAdmin, isReceptionist, openLoginModal } = useAuth();
+  const { isLoggedIn, canManageBookings, openLoginModal } = useAuth();
 
   // Trạng thái modal đặt tiệc nhanh tại sơ đồ bàn
   const [isDirectBookingOpen, setIsDirectBookingOpen] = useState(false);
@@ -132,8 +132,8 @@ export default function FloorPlanClient({
       openLoginModal();
       return;
     }
-    if (!isSupervisorOrAdmin) {
-      alert("Tài khoản Lễ Tân chỉ có quyền đón tiếp & thêm khách tại Lễ Tân và Sơ đồ bàn. Vui lòng liên hệ Quản Lý hoặc Giám Sát để chỉnh sửa thông tin tiệc!");
+    if (!canManageBookings) {
+      alert("Tài khoản Lễ Tân chỉ có quyền đón tiếp & thêm khách tại Lễ Tân và Sơ đồ bàn. Vui lòng liên hệ Quản Lý, Giám Sát hoặc Sale để chỉnh sửa thông tin tiệc!");
       return;
     }
     setEditingBooking(b);
@@ -1892,7 +1892,7 @@ export default function FloorPlanClient({
                               <Badge variant="outline" className="text-[10px] bg-white font-bold">
                                 {booking.guestsCount} khách
                               </Badge>
-                              {isSupervisorOrAdmin && (
+                              {canManageBookings && (
                                 <Button
                                   type="button"
                                   size="sm"
@@ -1970,7 +1970,7 @@ export default function FloorPlanClient({
 
                             {/* Action button tailored to booking lifecycle + Sửa tiệc */}
                             <div className="mt-1.5 flex items-center gap-1.5 flex-wrap justify-end">
-                              {isSupervisorOrAdmin && (
+                              {canManageBookings && (
                                 <Button
                                   type="button"
                                   size="sm"
@@ -2056,7 +2056,7 @@ export default function FloorPlanClient({
                                 <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
                                 <span>Lưu Ý &amp; Dặn Dò Của Khách (Quan Trọng)</span>
                               </div>
-                              {isSupervisorOrAdmin && (
+                              {canManageBookings && (
                                 <button
                                   type="button"
                                   onClick={() => handleOpenEditBooking(booking)}
@@ -2077,7 +2077,7 @@ export default function FloorPlanClient({
                               <FileText className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                               <span>Ghi chú dặn dò: <span className="italic text-slate-400">Không có yêu cầu riêng</span></span>
                             </div>
-                            {isSupervisorOrAdmin && (
+                            {canManageBookings && (
                               <button
                                 type="button"
                                 onClick={() => handleOpenEditBooking(booking)}
@@ -2097,7 +2097,7 @@ export default function FloorPlanClient({
                               <h4 className="text-xs font-bold text-slate-700">
                                 Thực đơn đã gọi ({booking.menu.length} món):
                               </h4>
-                              {isSupervisorOrAdmin && (
+                              {canManageBookings && (
                                 <button
                                   type="button"
                                   onClick={() => handleOpenEditBooking(booking)}
@@ -2122,7 +2122,7 @@ export default function FloorPlanClient({
                         ) : (
                           <div className="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-xs text-slate-500">
                             <span>Chưa có thực đơn đặt trước</span>
-                            {isSupervisorOrAdmin && (
+                            {canManageBookings && (
                               <button
                                 type="button"
                                 onClick={() => handleOpenEditBooking(booking)}
@@ -2148,7 +2148,7 @@ export default function FloorPlanClient({
                                   {decorParsed.occasion}
                                 </Badge>
                               )}
-                              {isSupervisorOrAdmin && (
+                              {canManageBookings && (
                                 <button
                                   type="button"
                                   onClick={() => handleOpenEditBooking(booking)}

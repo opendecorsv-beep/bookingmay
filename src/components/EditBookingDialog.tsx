@@ -172,7 +172,7 @@ export default function EditBookingDialog({
   onBookingUpdated,
   onBookingDeleted,
 }: EditBookingDialogProps) {
-  const { isLoggedIn, isSupervisorOrAdmin, openLoginModal } = useAuth();
+  const { isLoggedIn, canManageBookings, openLoginModal } = useAuth();
   const [internalOpen, setInternalOpen] = useState(false);
 
   const isControlled = controlledOpen !== undefined;
@@ -183,8 +183,8 @@ export default function EditBookingDialog({
       openLoginModal();
       return;
     }
-    if (nextOpen && !isSupervisorOrAdmin) {
-      alert("Tài khoản Lễ Tân chỉ có quyền đón tiếp & thêm khách tại Lễ Tân và Sơ đồ bàn. Vui lòng liên hệ Quản Lý hoặc Giám Sát để chỉnh sửa thông tin tiệc!");
+    if (nextOpen && !canManageBookings) {
+      alert("Tài khoản Lễ Tân chỉ có quyền đón tiếp & thêm khách tại Lễ Tân và Sơ đồ bàn. Vui lòng liên hệ Quản Lý, Giám Sát hoặc Sale để chỉnh sửa thông tin tiệc!");
       return;
     }
     if (isControlled) {
