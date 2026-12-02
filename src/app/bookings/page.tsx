@@ -1,6 +1,7 @@
+import { redirect } from "next/navigation";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { fetchBookings } from "@/app/actions";
+import { fetchBookings, getAuthUserAction } from "@/app/actions";
 import { format } from "date-fns";
 import { Users, CalendarDays, ClipboardList, PenLine, Archive, CheckCircle2, MapPin, AlertCircle, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -15,6 +16,14 @@ import { isBookingArchived, getVietnamNow, parsePriceToNumber, parseSpecialReque
 export const dynamic = 'force-dynamic';
 
 export default async function BookingsPage() {
+  const user = await getAuthUserAction();
+  if (!user) {
+    return null;
+  }
+  if (user.role === 'staff') {
+    redirect('/nv/chat');
+  }
+
   const bookings = await fetchBookings();
   const now = getVietnamNow();
   const activeBookings = bookings.filter(b => !isBookingArchived(b, now));

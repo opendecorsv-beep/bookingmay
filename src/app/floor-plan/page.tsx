@@ -1,9 +1,18 @@
-import { fetchBookings, fetchReceptionLogs } from "@/app/actions";
+import { redirect } from "next/navigation";
+import { fetchBookings, fetchReceptionLogs, getAuthUserAction } from "@/app/actions";
 import FloorPlanClient from "./FloorPlanClient";
 
 export const dynamic = 'force-dynamic';
 
 export default async function FloorPlanPage() {
+  const user = await getAuthUserAction();
+  if (!user) {
+    return null;
+  }
+  if (user.role === 'staff') {
+    redirect('/nv/chat');
+  }
+
   const [allBookings, receptionLogs] = await Promise.all([
     fetchBookings(),
     fetchReceptionLogs()

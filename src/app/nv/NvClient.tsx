@@ -197,7 +197,7 @@ export default function NvClient({ initialCommissions, initialUser }: NvClientPr
                 type="text"
                 value={loginId}
                 onChange={(e) => setLoginId(e.target.value)}
-                placeholder="nhanvien"
+                placeholder="Nhập tên tài khoản..."
                 className="h-11 rounded-xl text-sm"
                 required
                 autoFocus

@@ -6,7 +6,10 @@ export const dynamic = 'force-dynamic';
 
 export default async function ReceptionPage() {
   const user = await getAuthUserAction();
-  if (user?.role === 'staff') {
+  if (!user) {
+    return null;
+  }
+  if (user.role === 'staff') {
     redirect('/nv/chat');
   }
 

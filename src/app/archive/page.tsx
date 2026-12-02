@@ -7,7 +7,10 @@ export const dynamic = 'force-dynamic';
 
 export default async function ArchivePage() {
   const user = await getAuthUserAction();
-  if (!user || user.role !== 'admin') {
+  if (!user) {
+    return null;
+  }
+  if (user.role !== 'admin' && user.role !== 'sale') {
     redirect('/');
   }
 

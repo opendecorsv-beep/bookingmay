@@ -262,8 +262,8 @@ export interface CommissionEntry {
   totalReward: number; // Tổng tiền thưởng nhận được (VNĐ)
   tableOrRoom?: string; // Bàn / phòng phục vụ (vd: "Mây 102", "Bàn 14")
   note?: string; // Ghi chú thêm
-  createdByName: string; // "Giám Sát Huy", "Giám Sát Mai", "Giám Sát Tiến", "Quản Lý Mây"
-  createdById: string; // "gshuy", "gstien", "gslananh", "maybmt"
+  createdByName: string; // "Giám Sát Tiến", "Quản Lý Mây"
+  createdById: string; // "tiengs", "gshuy", "maybmt"
   createdAt: string; // ISO string
 }
 
@@ -348,17 +348,6 @@ export interface AuthUser {
   name: string;
   role: UserRole;
 }
-
-export const KNOWN_ACCOUNTS: Record<string, { pass: string; name: string; role: UserRole }> = {
-  maybmt: { pass: '1122334455', name: 'Quản Lý Mây', role: 'admin' },
-  gshuy: { pass: 'huy135', name: 'Giám Sát Huy (Lê Nguyễn Anh Huy)', role: 'supervisor' },
-  gstien: { pass: 'tien246', name: 'Giám Sát Tiến (Đồng Văn Tiến)', role: 'supervisor' },
-  gslananh: { pass: 'maybmt2026', name: 'Giám Sát Lan Anh (Nguyễn Thị Lan Anh)', role: 'supervisor' },
-  salemay: { pass: 'salebooking2026', name: 'Sale Mây', role: 'sale' },
-  nhiletan: { pass: 'maybmt2026', name: 'Lễ Tân Nhi', role: 'receptionist' },
-  nhuletan: { pass: 'maybmt2026', name: 'Lễ Tân Như', role: 'receptionist' },
-  nhanvien: { pass: 'may2026', name: 'Nhân Viên Mây', role: 'staff' },
-};
 
 // ---------------------------------------------------------------------------
 // REALTIME CHAT STATION & MESSAGE TYPES (CHO PHÒNG VIP, THU NGÂN, BẾP, GIÁM SÁT)

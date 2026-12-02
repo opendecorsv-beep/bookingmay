@@ -88,12 +88,6 @@ export default function StaffAccessGuard({ children }: { children: React.ReactNo
       }
     };
 
-    const handleSelectSampleAccount = (accUser: string, accPass: string) => {
-      setUsername(accUser);
-      setPassword(accPass);
-      setErrorMessage('');
-    };
-
     return (
       <div className="min-h-[75vh] flex items-center justify-center py-8 px-4">
         <div className="w-full max-w-md bg-white rounded-2xl border border-slate-200/80 shadow-2xl overflow-hidden">
@@ -106,7 +100,7 @@ export default function StaffAccessGuard({ children }: { children: React.ReactNo
             <p className="text-xs text-slate-300 font-medium mt-1">Hệ Thống Quản Lý Tiệc & Vận Hành Nhà Hàng</p>
             <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-amber-500/20 text-amber-300 border border-amber-400/30 rounded-full text-[11px] font-semibold mt-3">
               <Lock className="w-3 h-3 text-amber-400" />
-              <span>Yêu Cầu Đăng Nhập Hệ Thống</span>
+              <span>Khu Vực Nội Bộ - Yêu Cầu Đăng Nhập</span>
             </div>
           </div>
 
@@ -127,10 +121,11 @@ export default function StaffAccessGuard({ children }: { children: React.ReactNo
                 <Input
                   id="guard-username"
                   type="text"
-                  placeholder="maybmt / gshuy / salemay / nhiletan / nhanvien..."
+                  placeholder="Nhập tên đăng nhập..."
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   className="h-10 text-sm focus:border-amber-500 focus:ring-amber-500"
+                  autoComplete="username"
                   required
                   autoFocus
                 />
@@ -148,6 +143,7 @@ export default function StaffAccessGuard({ children }: { children: React.ReactNo
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     className="h-10 text-sm pr-10 focus:border-amber-500 focus:ring-amber-500"
+                    autoComplete="current-password"
                     required
                   />
                   <button
@@ -180,72 +176,10 @@ export default function StaffAccessGuard({ children }: { children: React.ReactNo
               </Button>
             </form>
 
-            {/* Quick role selection guide */}
-            <div className="pt-2 border-t border-slate-100">
-              <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-2 text-center">
-                Danh sách tài khoản trực ca
-              </div>
-              <div className="grid grid-cols-2 gap-2 text-xs">
-                <button
-                  type="button"
-                  onClick={() => handleSelectSampleAccount('maybmt', '1122334455')}
-                  className="p-2 rounded-lg border border-amber-200 bg-amber-50/60 hover:bg-amber-100 text-left transition-all"
-                >
-                  <div className="font-bold text-amber-900 flex items-center gap-1">
-                    <Crown className="w-3.5 h-3.5 text-amber-600" />
-                    <span>Quản Lý Mây</span>
-                  </div>
-                  <div className="text-[10px] text-amber-700 font-mono mt-0.5">maybmt (Full quyền)</div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleSelectSampleAccount('gshuy', 'huy135')}
-                  className="p-2 rounded-lg border border-blue-200 bg-blue-50/60 hover:bg-blue-100 text-left transition-all"
-                >
-                  <div className="font-bold text-blue-900 flex items-center gap-1">
-                    <UserCheck className="w-3.5 h-3.5 text-blue-600" />
-                    <span>Giám Sát Ca</span>
-                  </div>
-                  <div className="text-[10px] text-blue-700 font-mono mt-0.5">gshuy / gstien / gslananh</div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleSelectSampleAccount('salemay', 'salebooking2026')}
-                  className="p-2 rounded-lg border border-teal-200 bg-teal-50/60 hover:bg-teal-100 text-left transition-all"
-                >
-                  <div className="font-bold text-teal-900 flex items-center gap-1">
-                    <Briefcase className="w-3.5 h-3.5 text-teal-600" />
-                    <span>Sale Mây</span>
-                  </div>
-                  <div className="text-[10px] text-teal-700 font-mono mt-0.5">salemay (Thêm/Sửa tiệc)</div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleSelectSampleAccount('nhiletan', 'maybmt2026')}
-                  className="p-2 rounded-lg border border-orange-200 bg-orange-50/60 hover:bg-orange-100 text-left transition-all"
-                >
-                  <div className="font-bold text-orange-900 flex items-center gap-1">
-                    <BellRing className="w-3.5 h-3.5 text-orange-600" />
-                    <span>Lễ Tân Đón Bàn</span>
-                  </div>
-                  <div className="text-[10px] text-orange-700 font-mono mt-0.5">nhiletan / nhuletan</div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleSelectSampleAccount('nhanvien', 'may2026')}
-                  className="p-2 rounded-lg border border-indigo-200 bg-indigo-50/60 hover:bg-indigo-100 text-left transition-all col-span-2 sm:col-span-1"
-                >
-                  <div className="font-bold text-indigo-900 flex items-center gap-1">
-                    <MessageSquare className="w-3.5 h-3.5 text-indigo-600" />
-                    <span>Nhân Viên (Phục Vụ)</span>
-                  </div>
-                  <div className="text-[10px] text-indigo-700 font-mono mt-0.5">nhanvien (Chat VIP)</div>
-                </button>
-              </div>
+            <div className="pt-3 border-t border-slate-100 text-center">
+              <p className="text-[11px] text-slate-400">
+                Chỉ dành cho nhân sự được cấp quyền. Vui lòng liên hệ Quản Lý nếu cần cấp hoặc đổi mật khẩu.
+              </p>
             </div>
           </div>
         </div>

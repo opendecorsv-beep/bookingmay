@@ -3,7 +3,8 @@
 import { revalidatePath } from 'next/cache';
 import { cookies } from 'next/headers';
 import { getBookings, addBooking, updateBookingData, deleteBookingData, updateKitchenStatus, updateFloorStatus, updateBookingStatus, updateReceptionStatus, getReceptionLogs, saveReceptionLogs, getPartyMenuSets, savePartyMenuSets, getStaffCommissions, saveStaffCommissions, getChatMessages, saveChatMessages, getSystemGeminiApiKey, saveSystemGeminiApiKey } from '@/lib/store';
-import { Booking, BookingStatus, TaskStatus, ReceptionEntry, VisitStatus, ReceptionFeedback, PartyMenuSet, CommissionEntry, AuthUser, KNOWN_ACCOUNTS, ChatMessage, ReceiptScanResult, ReceiptItem } from '@/lib/data';
+import { Booking, BookingStatus, TaskStatus, ReceptionEntry, VisitStatus, ReceptionFeedback, PartyMenuSet, CommissionEntry, AuthUser, ChatMessage, ReceiptScanResult, ReceiptItem } from '@/lib/data';
+import { KNOWN_ACCOUNTS, createSignedSessionToken, verifySignedSessionToken } from '@/lib/auth.server';
 import { normalizeRoomName, isSameRoom, getBookingTableCount, DECOR_PACKAGE_NAMES, DECOR_PACKAGE_CAPACITIES, getVietnamNow, getVietnamTodayString, checkDecorConflict, checkRoomBookingConflict } from '@/lib/bookingUtils';
 import { classifyReceiptItem } from '@/lib/receiptParser';
 import { supabase } from '@/lib/supabase';
@@ -13,10 +14,15 @@ export async function loginAction(id: string, pass: string) {
   const cleanPass = pass.trim();
   const account = KNOWN_ACCOUNTS[cleanId];
   if (account && account.pass === cleanPass) {
-    cookies().set('booking_auth', cleanId, {
-      httpOnly: false,
+    const token = createSignedSessionToken(cleanId);
+    if (!token) {
+      return { error: 'Không thể khởi tạo phiên đăng nhập!' };
+    }
+    cookies().set('booking_auth', token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
       path: '/',
-      maxAge: 60 * 60 * 24 * 30,
+      maxAge: 60 * 60 * 24 * 14,
       sameSite: 'lax',
     });
     return { success: true, user: { id: cleanId, name: account.name, role: account.role } };
@@ -31,14 +37,8 @@ export async function logoutAction() {
 
 export async function getAuthUserAction(): Promise<AuthUser | null> {
   const cookieStore = cookies();
-  const authId = cookieStore.get('booking_auth')?.value?.toLowerCase();
-  if (!authId || !KNOWN_ACCOUNTS[authId]) return null;
-  const acc = KNOWN_ACCOUNTS[authId];
-  return {
-    id: authId,
-    name: acc.name,
-    role: acc.role,
-  };
+  const rawToken = cookieStore.get('booking_auth')?.value;
+  return verifySignedSessionToken(rawToken);
 }
 
 export async function getAuthStatus(): Promise<boolean> {
@@ -71,6 +71,8 @@ async function verifyCanAddOrReception() {
 
 
 export async function fetchBookings() {
+  const user = await getAuthUserAction();
+  if (!user || user.role === 'staff') return [];
   return getBookings();
 }
 
@@ -591,6 +593,8 @@ export async function restoreBookingAction(id: string) {
 }
 
 export async function fetchReceptionLogs(): Promise<ReceptionEntry[]> {
+  const user = await getAuthUserAction();
+  if (!user || user.role === 'staff') return [];
   return getReceptionLogs();
 }
 
@@ -723,6 +727,8 @@ export async function deleteReceptionEntryAction(id: string) {
 }
 
 export async function fetchPartyMenuSetsAction(): Promise<PartyMenuSet[]> {
+  const user = await getAuthUserAction();
+  if (!user || user.role === 'staff') return [];
   return getPartyMenuSets();
 }
 
@@ -756,6 +762,8 @@ export async function deletePartyMenuSetAction(setId: string) {
 }
 
 export async function fetchStaffCommissionsAction(): Promise<CommissionEntry[]> {
+  const user = await getAuthUserAction();
+  if (!user || user.role === 'staff' || user.role === 'receptionist') return [];
   return getStaffCommissions();
 }
 
@@ -817,11 +825,19 @@ export async function addStaffCommissionAction(data: {
 }
 
 export async function getSystemGeminiApiKeyAction(): Promise<string> {
+  const user = await getAuthUserAction();
+  if (!user || (user.role !== 'admin' && user.role !== 'supervisor' && user.role !== 'sale')) {
+    return '';
+  }
   return getSystemGeminiApiKey();
 }
 
 export async function saveSystemGeminiApiKeyAction(key: string): Promise<{ success: boolean; error?: string }> {
   try {
+    const user = await getAuthUserAction();
+    if (!user || user.role !== 'admin') {
+      return { success: false, error: 'Chỉ Quản Lý (Admin) mới có quyền cấu hình API Key!' };
+    }
     await saveSystemGeminiApiKey(key);
     return { success: true };
   } catch (err: any) {
@@ -834,6 +850,13 @@ export async function parseReceiptWithGeminiAction(params: {
   userApiKey?: string;
 }): Promise<{ success: boolean; result?: ReceiptScanResult; error?: string }> {
   try {
+    const user = await getAuthUserAction();
+    if (!user || (user.role !== 'admin' && user.role !== 'supervisor' && user.role !== 'sale')) {
+      return {
+        success: false,
+        error: 'Vui lòng đăng nhập tài khoản Quản Lý, Giám Sát hoặc Sale để sử dụng AI quét hóa đơn!'
+      };
+    }
     const { base64Image, userApiKey } = params;
     let apiKey = (userApiKey || '').trim();
     if (!apiKey) {
@@ -1046,11 +1069,17 @@ export async function clearAllStaffCommissionsAction() {
 }
 
 export async function fetchChatMessagesAction(): Promise<ChatMessage[]> {
+  const user = await getAuthUserAction();
+  if (!user) return [];
   return getChatMessages();
 }
 
 export async function sendChatMessageAction(data: Omit<ChatMessage, 'id' | 'createdAt'>): Promise<{ success: boolean; message?: ChatMessage; error?: string }> {
   try {
+    const user = await getAuthUserAction();
+    if (!user) {
+      return { success: false, error: 'Vui lòng đăng nhập để gửi tin nhắn!' };
+    }
     const currentMessages = await getChatMessages();
     const id = `MSG-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`;
     const newMsg: ChatMessage = {
@@ -1069,6 +1098,7 @@ export async function sendChatMessageAction(data: Omit<ChatMessage, 'id' | 'crea
 
 export async function clearChatMessagesAction(): Promise<{ success: boolean; error?: string }> {
   try {
+    await verifyAuthPermission();
     await saveChatMessages([]);
     revalidatePath('/nv/chat');
     return { success: true };

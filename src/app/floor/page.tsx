@@ -4,7 +4,8 @@ import { format } from "date-fns";
 import { Sparkles, Users, CheckCircle, MapPin, DoorOpen, Clock, Phone, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
-import { setFloorStatus, fetchBookings } from "@/app/actions";
+import { redirect } from "next/navigation";
+import { setFloorStatus, fetchBookings, getAuthUserAction } from "@/app/actions";
 
 import { isBookingArchived, getVietnamNow, parseSpecialRequest, parseDecorRequest, DECOR_PACKAGE_NAMES } from "@/lib/bookingUtils";
 
@@ -20,6 +21,14 @@ function getFloorFromRoom(room?: string): string {
 export const dynamic = 'force-dynamic';
 
 export default async function FloorPage() {
+  const user = await getAuthUserAction();
+  if (!user) {
+    return null;
+  }
+  if (user.role === 'staff') {
+    redirect('/nv/chat');
+  }
+
   const allBookings = await fetchBookings();
   const now = getVietnamNow();
   const pendingBookings = allBookings

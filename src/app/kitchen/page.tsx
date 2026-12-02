@@ -4,13 +4,22 @@ import { format } from "date-fns";
 import { Clock, ChefHat, CheckSquare, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
-import { setKitchenStatus, fetchBookings } from "@/app/actions";
+import { redirect } from "next/navigation";
+import { setKitchenStatus, fetchBookings, getAuthUserAction } from "@/app/actions";
 
 import { isBookingArchived, getVietnamNow, parseSpecialRequest } from "@/lib/bookingUtils";
 
 export const dynamic = 'force-dynamic';
 
 export default async function KitchenPage() {
+  const user = await getAuthUserAction();
+  if (!user) {
+    return null;
+  }
+  if (user.role === 'staff') {
+    redirect('/nv/chat');
+  }
+
   const allBookings = await fetchBookings();
   const now = getVietnamNow();
   const pendingBookings = allBookings

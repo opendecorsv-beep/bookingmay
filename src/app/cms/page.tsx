@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic';
 export default async function CmsPage() {
   const user = await getAuthUserAction();
   if (!user) {
-    redirect('/');
+    return null;
   }
   if (user.role === 'staff') {
     redirect('/nv/chat');

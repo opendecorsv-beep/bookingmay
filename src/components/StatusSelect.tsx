@@ -56,7 +56,7 @@ export default function StatusSelect({ id, role, currentStatus }: Props) {
     return (
       <span 
         onClick={openLoginModal}
-        title="Đăng nhập tài khoản maybmt để thay đổi"
+        title="Đăng nhập tài khoản quản trị để thay đổi"
         className={`inline-block text-xs font-semibold py-0.5 px-2.5 rounded-full border cursor-pointer hover:opacity-80 transition-opacity ${getColors()}`}
       >
         {labels[statusToRender] || statusToRender}

@@ -160,6 +160,7 @@ export function AuthProvider({
         user,
         isAdmin,
         isSupervisor,
+        isSale,
         isReceptionist,
         isStaffOnly,
         isSupervisorOrAdmin,
@@ -186,7 +187,7 @@ export function AuthProvider({
               <DialogTitle className="text-xl">Đăng Nhập Hệ Thống</DialogTitle>
             </div>
             <DialogDescription className="text-slate-500 text-sm pt-1">
-              Đăng nhập với vai trò Quản Lý, Giám Sát, Lễ Tân hoặc Nhân Viên để truy cập các tính năng tương ứng.
+              Đăng nhập bằng tài khoản được cấp quyền để truy cập hệ thống nội bộ Mây Restaurant.
             </DialogDescription>
           </DialogHeader>
 
@@ -205,7 +206,8 @@ export function AuthProvider({
                 type="text"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                placeholder="maybmt, gshuy, salemay, nhiletan, nhuletan..."
+                placeholder="Nhập tên tài khoản..."
+                autoComplete="username"
                 required
                 autoFocus
               />
@@ -219,20 +221,9 @@ export function AuthProvider({
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Nhập mật khẩu..."
+                autoComplete="current-password"
                 required
               />
-            </div>
-
-            <div className="p-3 bg-slate-50 rounded-lg border border-slate-200 text-xs text-slate-500 space-y-1">
-              <div className="font-semibold text-slate-700 flex items-center gap-1.5">
-                <UserCheck className="w-3.5 h-3.5 text-blue-600" />
-                <span>Phân quyền tài khoản:</span>
-              </div>
-              <p>• <strong>Lễ Tân (nhiletan / nhuletan):</strong> Đón tiếp & thêm khách tại Lễ Tân, Sơ đồ bàn.</p>
-              <p>• <strong>Sale Mây (salemay):</strong> Thêm tiệc, điều chỉnh tiệc các thứ bình thường (chặn xem Dashboard).</p>
-              <p>• <strong>Giám Sát (gshuy / gstien / gslananh):</strong> Điều hành ca trực & CMS thưởng.</p>
-              <p>• <strong>Nhân Viên (nhanvien):</strong> Tham gia Chat VIP trực ca.</p>
-              <p>• <strong>Quản Lý (maybmt):</strong> Toàn quyền quản trị hệ thống.</p>
             </div>
 
             <div className="flex justify-end gap-2 pt-2">
