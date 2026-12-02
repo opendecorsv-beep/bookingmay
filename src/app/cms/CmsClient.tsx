@@ -15,6 +15,16 @@ import {
   clearAllStaffCommissionsAction 
 } from '@/app/actions';
 import { getVietnamTodayString } from '@/lib/bookingUtils';
+import TimeRangeFilterBar from '@/components/TimeRangeFilterBar';
+import {
+  TimeFilterState,
+  createInitialTimeFilter,
+  getVietnamDateContext,
+  matchesTimeFilter,
+  getTimeFilterLabel,
+  getTimeFilterSlug,
+  formatMonthVi,
+} from '@/lib/dateFilter';
 import { 
   Trophy, 
   Crown, 
@@ -61,13 +71,30 @@ interface CmsClientProps {
   initialUser: AuthUser | null;
 }
 
-type TimeFilter = 'today' | 'week' | 'month' | 'all';
-
 export default function CmsClient({ initialCommissions, initialUser }: CmsClientProps) {
   const [commissions, setCommissions] = useState<CommissionEntry[]>(initialCommissions);
-  const [filter, setFilter] = useState<TimeFilter>('month');
+  const todayStr = useMemo(() => getVietnamTodayString(), []);
+  const dateCtx = useMemo(() => getVietnamDateContext(todayStr), [todayStr]);
+  const [filterState, setFilterState] = useState<TimeFilterState>(() =>
+    createInitialTimeFilter(todayStr, 'this_month')
+  );
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedStaffDetail, setSelectedStaffDetail] = useState<string | null>(null);
+
+  const availableMonths = useMemo(() => {
+    const months = new Set<string>([dateCtx.thisMonth, dateCtx.lastMonth]);
+    commissions.forEach((c) => {
+      if (c.date && c.date.length >= 7) {
+        months.add(c.date.substring(0, 7));
+      }
+    });
+    return Array.from(months).sort((a, b) => b.localeCompare(a));
+  }, [commissions, dateCtx.thisMonth, dateCtx.lastMonth]);
+
+  const filterLabel = useMemo(
+    () => getTimeFilterLabel(filterState, todayStr),
+    [filterState, todayStr]
+  );
 
   // View Tab State ('bxh': Bảng vinh danh, 'staff': Nhân sự, 'audit': Đối soát theo ngày cho Thu Ngân)
   const [activeTab, setActiveTab] = useState<'bxh' | 'staff' | 'audit'>('bxh');
@@ -112,15 +139,17 @@ export default function CmsClient({ initialCommissions, initialUser }: CmsClient
 
   const staffStatsMap = useMemo(() => {
     const map: Record<string, { count: number; total: number }> = {};
-    commissions.forEach(c => {
-      const name = c.staffName.trim();
-      if (!name) return;
-      if (!map[name]) map[name] = { count: 0, total: 0 };
-      map[name].count += 1;
-      map[name].total += c.totalReward;
-    });
+    commissions
+      .filter((c) => matchesTimeFilter(c.date, filterState, todayStr))
+      .forEach((c) => {
+        const name = c.staffName.trim();
+        if (!name) return;
+        if (!map[name]) map[name] = { count: 0, total: 0 };
+        map[name].count += 1;
+        map[name].total += c.totalReward;
+      });
     return map;
-  }, [commissions]);
+  }, [commissions, filterState, todayStr]);
 
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -128,7 +157,6 @@ export default function CmsClient({ initialCommissions, initialUser }: CmsClient
   const [modalError, setModalError] = useState('');
 
   // Form Fields
-  const todayStr = useMemo(() => getVietnamTodayString(), []);
   const [formDate, setFormDate] = useState(todayStr);
   const [formTime, setFormTime] = useState(() => {
     const now = new Date();
@@ -159,24 +187,32 @@ export default function CmsClient({ initialCommissions, initialUser }: CmsClient
   // Check role permissions: Admin, Supervisor, and Sale can add/manage CMS
   const canEdit = initialUser?.role === 'admin' || initialUser?.role === 'supervisor' || initialUser?.role === 'sale';
 
-  // 7 days ago
-  const sevenDaysAgoStr = useMemo(() => {
-    const d = new Date();
-    d.setDate(d.getDate() - 7);
-    return d.toISOString().split('T')[0];
-  }, []);
-  const yesterdayStr = useMemo(() => {
-    const d = new Date();
-    d.setDate(d.getDate() - 1);
-    return d.toISOString().split('T')[0];
-  }, []);
-  const currentMonthPrefix = useMemo(() => todayStr.substring(0, 7), [todayStr]);
-
-  // Daily Audit States for Cashier & Supervisor Reconciliation
-  const [auditSelectedDate, setAuditSelectedDate] = useState<string>(todayStr);
+  // Daily / Monthly Audit States for Cashier & Supervisor Reconciliation
+  const [auditFilterState, setAuditFilterState] = useState<TimeFilterState>(() =>
+    createInitialTimeFilter(todayStr, 'today')
+  );
   const [auditSupervisorFilter, setAuditSupervisorFilter] = useState<string>('all');
   const [auditSearchQuery, setAuditSearchQuery] = useState<string>('');
   const [historyShowAll, setHistoryShowAll] = useState(false);
+
+  const auditFilterLabel = useMemo(
+    () => getTimeFilterLabel(auditFilterState, todayStr),
+    [auditFilterState, todayStr]
+  );
+
+  // Unique Months with Commission records (Sorted newest first)
+  const uniqueCommissionMonths = useMemo(() => {
+    const map: Record<string, { count: number; total: number }> = {};
+    commissions.forEach((c) => {
+      const m = (c.date || todayStr).substring(0, 7);
+      if (!map[m]) map[m] = { count: 0, total: 0 };
+      map[m].count += 1;
+      map[m].total += c.totalReward;
+    });
+    return Object.entries(map)
+      .sort((a, b) => b[0].localeCompare(a[0]))
+      .map(([month, stat]) => ({ month, ...stat }));
+  }, [commissions, todayStr]);
 
   // Unique Dates with Commission records (Sorted newest first)
   const uniqueCommissionDates = useMemo(() => {
@@ -208,10 +244,9 @@ export default function CmsClient({ initialCommissions, initialUser }: CmsClient
 
   // Filtered commissions for Audit View
   const auditFilteredCommissions = useMemo(() => {
-    let list = [...commissions];
-    if (auditSelectedDate !== 'all') {
-      list = list.filter(c => c.date === auditSelectedDate);
-    }
+    let list = commissions.filter((c) =>
+      matchesTimeFilter(c.date, auditFilterState, todayStr)
+    );
     if (auditSupervisorFilter !== 'all') {
       list = list.filter(c => c.createdByName === auditSupervisorFilter || c.createdById === auditSupervisorFilter);
     }
@@ -230,7 +265,7 @@ export default function CmsClient({ initialCommissions, initialUser }: CmsClient
       const dtB = `${b.date} ${b.time || '00:00'}`;
       return dtB.localeCompare(dtA);
     });
-  }, [commissions, auditSelectedDate, auditSupervisorFilter, auditSearchQuery]);
+  }, [commissions, auditFilterState, todayStr, auditSupervisorFilter, auditSearchQuery]);
 
   // Aggregated stats for the selected audit date
   const auditStats = useMemo(() => {
@@ -321,7 +356,7 @@ export default function CmsClient({ initialCommissions, initialUser }: CmsClient
     const wsSummary = XLSX.utils.json_to_sheet(summaryRows);
     XLSX.utils.book_append_sheet(wb, wsSummary, "Tong_Hop_Nhan_Vien");
 
-    const dateLabel = auditSelectedDate === 'all' ? 'Toan_Bo' : auditSelectedDate;
+    const dateLabel = getTimeFilterSlug(auditFilterState, todayStr);
     XLSX.writeFile(wb, `Doi_Soat_CMS_May_${dateLabel}.xlsx`);
   };
 
@@ -346,14 +381,7 @@ export default function CmsClient({ initialCommissions, initialUser }: CmsClient
 
   // Filter commissions by time
   const filteredCommissions = useMemo(() => {
-    let list = [...commissions];
-    if (filter === 'today') {
-      list = list.filter(c => c.date === todayStr);
-    } else if (filter === 'week') {
-      list = list.filter(c => c.date >= sevenDaysAgoStr);
-    } else if (filter === 'month') {
-      list = list.filter(c => c.date.startsWith(currentMonthPrefix));
-    }
+    let list = commissions.filter((c) => matchesTimeFilter(c.date, filterState, todayStr));
 
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
@@ -365,7 +393,7 @@ export default function CmsClient({ initialCommissions, initialUser }: CmsClient
     }
 
     return list;
-  }, [commissions, filter, todayStr, sevenDaysAgoStr, currentMonthPrefix, searchQuery]);
+  }, [commissions, filterState, todayStr, searchQuery]);
 
   // Aggregate by staff
   const staffLeaderboard = useMemo(() => {
@@ -561,15 +589,18 @@ export default function CmsClient({ initialCommissions, initialUser }: CmsClient
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-12">
       {/* Top Banner Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-amber-200/80 shadow-xs">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-amber-200/80 shadow-xs">
         <div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <span className="p-2 bg-amber-100 text-amber-700 rounded-xl">
               <Sparkles className="w-5 h-5 text-amber-600" />
             </span>
             <h1 className="text-xl sm:text-2xl font-bold text-slate-800">
-              CMS Thưởng Bán Hàng & Upsell Nhân Viên
+              CMS Thưởng Bán Hàng &amp; Upsell Nhân Viên
             </h1>
+            <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
+              {filterLabel}
+            </span>
           </div>
           <p className="text-xs sm:text-sm text-slate-500 mt-1">
             Bảng vinh danh, tính thưởng sản phẩm cao cấp (Hải sản, Thịt bò, Vang) và hoa hồng % Bill cho nhân viên
@@ -577,51 +608,24 @@ export default function CmsClient({ initialCommissions, initialUser }: CmsClient
         </div>
 
         {/* Action Button & Time Filter */}
-        <div className="flex items-center gap-2.5 flex-wrap">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2.5 flex-wrap">
           {canEdit && (
             <Button
               onClick={handleOpenModal}
-              className="bg-amber-600 hover:bg-amber-700 text-white font-semibold flex items-center gap-1.5 px-4 py-2 rounded-xl shadow-md transition-all active:scale-95"
+              className="bg-amber-600 hover:bg-amber-700 text-white font-semibold flex items-center gap-1.5 px-4 py-2 rounded-xl shadow-md transition-all active:scale-95 shrink-0"
             >
               <Plus className="w-4 h-4" />
               <span>Ghi Nhận CMS Mới</span>
             </Button>
           )}
 
-          <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-xl border border-slate-200">
-            <button
-              onClick={() => setFilter('today')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                filter === 'today' ? 'bg-white text-amber-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Hôm nay
-            </button>
-            <button
-              onClick={() => setFilter('week')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                filter === 'week' ? 'bg-white text-amber-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              7 ngày qua
-            </button>
-            <button
-              onClick={() => setFilter('month')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                filter === 'month' ? 'bg-white text-amber-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Tháng này
-            </button>
-            <button
-              onClick={() => setFilter('all')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                filter === 'all' ? 'bg-white text-amber-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Tất cả
-            </button>
-          </div>
+          <TimeRangeFilterBar
+            value={filterState}
+            onChange={setFilterState}
+            todayStr={todayStr}
+            accent="amber"
+            availableMonths={availableMonths}
+          />
         </div>
       </div>
 
@@ -712,7 +716,7 @@ export default function CmsClient({ initialCommissions, initialUser }: CmsClient
                 Danh Sách Nhân Sự Nhà Hàng ({filteredStaffList.length} / {RESTAURANT_STAFF_LIST.length} người)
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
-                Nhấn nút &quot;+ Thưởng CMS&quot; ở từng nhân sự để ghi nhận hoa hồng hoặc lọc theo từng bộ phận
+                Nhấn nút &quot;+ Thưởng CMS&quot; ở từng nhân sự để ghi nhận hoa hồng hoặc lọc theo bộ phận • <strong>Kỳ thống kê: {filterLabel}</strong>
               </p>
             </div>
 
@@ -862,10 +866,10 @@ export default function CmsClient({ initialCommissions, initialUser }: CmsClient
                   <span>Khu Vực Đối Soát & Kiểm Tra CMS (Thu Ngân / Giám Sát)</span>
                 </div>
                 <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight">
-                  Đối Soát Toàn Bộ Dữ Liệu CMS Theo Ngày
+                  Đối Soát Toàn Bộ Dữ Liệu CMS ({auditFilterLabel})
                 </h2>
                 <p className="text-xs sm:text-sm text-slate-300 mt-1 max-w-2xl">
-                  Hiển thị 100% dữ liệu từng lượt thêm CMS của các giám sát, phân loại theo ngày để thu ngân đối soát hóa đơn, chi trả hoa hồng và xuất file Excel chốt ca.
+                  Hiển thị 100% dữ liệu từng lượt thêm CMS của các giám sát, phân loại theo ngày, tháng hoặc khoảng thời gian tùy chỉnh để thu ngân đối soát và xuất Excel.
                 </p>
               </div>
 
@@ -893,98 +897,117 @@ export default function CmsClient({ initialCommissions, initialUser }: CmsClient
             </div>
 
             {/* Filter Toolbar Inside Card */}
-            <div className="mt-5 pt-5 border-t border-indigo-800/50 grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
-              {/* Date Quick Pick */}
-              <div className="md:col-span-6 flex items-center gap-1.5 flex-wrap">
-                <span className="text-xs text-indigo-200 font-semibold mr-1">Chọn ngày:</span>
-                <button
-                  type="button"
-                  onClick={() => setAuditSelectedDate(todayStr)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                    auditSelectedDate === todayStr
-                      ? 'bg-amber-500 text-slate-900 shadow-sm font-black'
-                      : 'bg-white/10 text-white hover:bg-white/20'
-                  }`}
-                >
-                  Hôm nay ({todayStr})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setAuditSelectedDate(yesterdayStr)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                    auditSelectedDate === yesterdayStr
-                      ? 'bg-amber-500 text-slate-900 shadow-sm font-black'
-                      : 'bg-white/10 text-white hover:bg-white/20'
-                  }`}
-                >
-                  Hôm qua ({yesterdayStr})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setAuditSelectedDate('all')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                    auditSelectedDate === 'all'
-                      ? 'bg-amber-500 text-slate-900 shadow-sm font-black'
-                      : 'bg-white/10 text-white hover:bg-white/20'
-                  }`}
-                >
-                  Toàn bộ ngày ({commissions.length})
-                </button>
-                <input
-                  type="date"
-                  value={auditSelectedDate === 'all' ? '' : auditSelectedDate}
-                  onChange={(e) => setAuditSelectedDate(e.target.value || todayStr)}
-                  className="px-2.5 py-1 bg-white/15 border border-white/25 rounded-lg text-xs text-white focus:outline-none focus:ring-1 focus:ring-amber-400 cursor-pointer"
-                  title="Chọn ngày tùy chỉnh"
+            <div className="mt-5 pt-5 border-t border-indigo-800/50 space-y-3">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <TimeRangeFilterBar
+                  value={auditFilterState}
+                  onChange={setAuditFilterState}
+                  todayStr={todayStr}
+                  accent="dark"
+                  includeYesterday={true}
+                  availableMonths={availableMonths}
                 />
-              </div>
 
-              {/* Supervisor Filter */}
-              <div className="md:col-span-3 flex items-center gap-1.5">
-                <label className="text-xs text-indigo-200 whitespace-nowrap font-medium">Giám sát:</label>
-                <select
-                  value={auditSupervisorFilter}
-                  onChange={(e) => setAuditSupervisorFilter(e.target.value)}
-                  className="w-full px-2.5 py-1.5 bg-slate-800 text-white border border-slate-700 rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-amber-400"
-                >
-                  <option value="all">Tất cả giám sát ({uniqueSupervisors.length})</option>
-                  {uniqueSupervisors.map(sup => (
-                    <option key={sup} value={sup}>{sup}</option>
-                  ))}
-                </select>
-              </div>
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
+                  {/* Supervisor Filter */}
+                  <div className="flex items-center gap-1.5">
+                    <label className="text-xs text-indigo-200 whitespace-nowrap font-medium">Giám sát:</label>
+                    <select
+                      value={auditSupervisorFilter}
+                      onChange={(e) => setAuditSupervisorFilter(e.target.value)}
+                      className="px-2.5 py-1.5 bg-slate-800 text-white border border-slate-700 rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-amber-400"
+                    >
+                      <option value="all">Tất cả ({uniqueSupervisors.length})</option>
+                      {uniqueSupervisors.map(sup => (
+                        <option key={sup} value={sup}>{sup}</option>
+                      ))}
+                    </select>
+                  </div>
 
-              {/* Keyword Search */}
-              <div className="md:col-span-3 relative">
-                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
-                <input
-                  type="text"
-                  value={auditSearchQuery}
-                  onChange={(e) => setAuditSearchQuery(e.target.value)}
-                  placeholder="Tìm nhân viên, bàn, món..."
-                  className="w-full pl-8 pr-3 py-1.5 bg-slate-800 text-white placeholder-slate-400 border border-slate-700 rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-amber-400"
-                />
+                  {/* Keyword Search */}
+                  <div className="relative min-w-[200px]">
+                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
+                    <input
+                      type="text"
+                      value={auditSearchQuery}
+                      onChange={(e) => setAuditSearchQuery(e.target.value)}
+                      placeholder="Tìm nhân viên, bàn, món..."
+                      className="w-full pl-8 pr-3 py-1.5 bg-slate-800 text-white placeholder-slate-400 border border-slate-700 rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-amber-400"
+                    />
+                  </div>
+                </div>
               </div>
             </div>
 
-            {/* Quick chips of dates with data */}
-            {uniqueCommissionDates.length > 0 && (
-              <div className="mt-3 pt-3 border-t border-indigo-900/60 flex items-center gap-1.5 flex-wrap">
-                <span className="text-[11px] text-slate-400">Các ngày có dữ liệu CMS:</span>
-                {uniqueCommissionDates.slice(0, 8).map(d => (
-                  <button
-                    key={d.date}
-                    type="button"
-                    onClick={() => setAuditSelectedDate(d.date)}
-                    className={`text-[11px] px-2 py-0.5 rounded-md transition-all cursor-pointer ${
-                      auditSelectedDate === d.date
-                        ? 'bg-amber-400 text-slate-900 font-bold'
-                        : 'bg-white/5 hover:bg-white/15 text-slate-300'
-                    }`}
-                  >
-                    {d.date} ({d.count})
-                  </button>
-                ))}
+            {/* Quick chips of months & dates with data */}
+            {(uniqueCommissionMonths.length > 0 || uniqueCommissionDates.length > 0) && (
+              <div className="mt-3 pt-3 border-t border-indigo-900/60 space-y-2">
+                {uniqueCommissionMonths.length > 0 && (
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="text-[11px] text-indigo-200 font-semibold">Tháng có dữ liệu:</span>
+                    {uniqueCommissionMonths.slice(0, 6).map(m => {
+                      const isActive =
+                        (auditFilterState.mode === 'pick_month' && auditFilterState.selectedMonth === m.month) ||
+                        (auditFilterState.mode === 'this_month' && m.month === dateCtx.thisMonth) ||
+                        (auditFilterState.mode === 'last_month' && m.month === dateCtx.lastMonth);
+                      return (
+                        <button
+                          key={m.month}
+                          type="button"
+                          onClick={() =>
+                            setAuditFilterState({
+                              ...auditFilterState,
+                              mode: 'pick_month',
+                              selectedMonth: m.month,
+                            })
+                          }
+                          className={`text-[11px] px-2.5 py-0.5 rounded-md transition-all cursor-pointer ${
+                            isActive
+                              ? 'bg-amber-400 text-slate-900 font-bold'
+                              : 'bg-white/10 hover:bg-white/20 text-indigo-100'
+                          }`}
+                        >
+                          {formatMonthVi(m.month)} ({m.count})
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {uniqueCommissionDates.length > 0 && (
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="text-[11px] text-slate-400">Các ngày gần đây có CMS:</span>
+                    {uniqueCommissionDates.slice(0, 8).map(d => {
+                      const isActive =
+                        (auditFilterState.mode === 'today' && d.date === dateCtx.todayStr) ||
+                        (auditFilterState.mode === 'yesterday' && d.date === dateCtx.yesterdayStr) ||
+                        (auditFilterState.mode === 'custom_range' &&
+                          auditFilterState.startDate === d.date &&
+                          auditFilterState.endDate === d.date);
+                      return (
+                        <button
+                          key={d.date}
+                          type="button"
+                          onClick={() =>
+                            setAuditFilterState({
+                              ...auditFilterState,
+                              mode: 'custom_range',
+                              startDate: d.date,
+                              endDate: d.date,
+                            })
+                          }
+                          className={`text-[11px] px-2 py-0.5 rounded-md transition-all cursor-pointer ${
+                            isActive
+                              ? 'bg-amber-400 text-slate-900 font-bold'
+                              : 'bg-white/5 hover:bg-white/15 text-slate-300'
+                          }`}
+                        >
+                          {d.date} ({d.count})
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -999,7 +1022,7 @@ export default function CmsClient({ initialCommissions, initialUser }: CmsClient
                 +{auditStats.totalReward.toLocaleString('vi-VN')} đ
               </div>
               <p className="text-[11px] text-slate-500 mt-0.5">
-                {auditSelectedDate === 'all' ? 'Toàn bộ thời gian' : `Ngày: ${auditSelectedDate}`}
+                {auditFilterLabel}
               </p>
             </div>
 
@@ -1051,7 +1074,7 @@ export default function CmsClient({ initialCommissions, initialUser }: CmsClient
                   </div>
                   <div>
                     <h3 className="font-bold text-slate-800 text-sm sm:text-base">
-                      Bảng Tổng Hợp Chi Thưởng Theo Nhân Viên ({auditSelectedDate === 'all' ? 'Toàn bộ' : auditSelectedDate})
+                      Bảng Tổng Hợp Chi Thưởng Theo Nhân Viên ({auditFilterLabel})
                     </h3>
                     <p className="text-[11px] text-slate-400">Thu ngân dựa vào danh sách này để phát thưởng hoặc đối soát</p>
                   </div>
@@ -1338,7 +1361,7 @@ export default function CmsClient({ initialCommissions, initialUser }: CmsClient
               <div className="flex items-center justify-between">
                 <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-black/20 backdrop-blur-md border border-white/30 text-xs font-bold uppercase tracking-wider text-yellow-100 shadow-inner">
                   <Crown className="w-4 h-4 text-yellow-300 animate-bounce" />
-                  <span>Quán Quân Upsell {filter === 'today' ? 'Hôm Nay' : filter === 'week' ? 'Tuần Này' : filter === 'month' ? 'Tháng Này' : 'Toàn Bộ'}</span>
+                  <span>Quán Quân Upsell — {filterLabel}</span>
                 </div>
                 <div className="flex items-center gap-1 text-xs font-semibold bg-white/20 px-2.5 py-1 rounded-full backdrop-blur-md">
                   <Flame className="w-3.5 h-3.5 text-yellow-200" />

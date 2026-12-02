@@ -3,6 +3,15 @@
 import React, { useState, useMemo } from 'react';
 import { Booking, ReceptionEntry } from '@/lib/data';
 import { getVietnamTodayString } from '@/lib/bookingUtils';
+import TimeRangeFilterBar from '@/components/TimeRangeFilterBar';
+import {
+  TimeFilterState,
+  createInitialTimeFilter,
+  getVietnamDateContext,
+  matchesTimeFilter,
+  getTimeFilterLabel,
+  formatMonthVi,
+} from '@/lib/dateFilter';
 import { 
   Users, 
   TrendingUp, 
@@ -26,50 +35,49 @@ interface DashboardClientProps {
   initialReceptionLogs: ReceptionEntry[];
 }
 
-type TimeFilter = 'today' | 'week' | 'month' | 'all';
-
 export default function DashboardClient({ initialBookings, initialReceptionLogs }: DashboardClientProps) {
-  const [filter, setFilter] = useState<TimeFilter>('all');
   const todayStr = useMemo(() => getVietnamTodayString(), []);
+  const dateCtx = useMemo(() => getVietnamDateContext(todayStr), [todayStr]);
+  const [filterState, setFilterState] = useState<TimeFilterState>(() =>
+    createInitialTimeFilter(todayStr, 'all')
+  );
 
-  // Calculate 7 days ago string
-  const sevenDaysAgoStr = useMemo(() => {
-    const d = new Date();
-    d.setDate(d.getDate() - 7);
-    return d.toISOString().split('T')[0];
-  }, []);
+  const availableMonths = useMemo(() => {
+    const months = new Set<string>([dateCtx.thisMonth, dateCtx.lastMonth]);
+    initialBookings.forEach((b) => {
+      if (!b.id.startsWith('CONFIG_') && b.dateTime?.length >= 7) {
+        months.add(b.dateTime.substring(0, 7));
+      }
+    });
+    initialReceptionLogs.forEach((r) => {
+      if (!r.id.startsWith('CONFIG_') && r.date?.length >= 7) {
+        months.add(r.date.substring(0, 7));
+      }
+    });
+    return Array.from(months).sort((a, b) => b.localeCompare(a));
+  }, [initialBookings, initialReceptionLogs, dateCtx.thisMonth, dateCtx.lastMonth]);
 
-  const currentMonthPrefix = useMemo(() => todayStr.substring(0, 7), [todayStr]);
+  const filterLabel = useMemo(
+    () => getTimeFilterLabel(filterState, todayStr),
+    [filterState, todayStr]
+  );
 
   // Filter Bookings
   const filteredBookings = useMemo(() => {
-    const valid = initialBookings.filter(b => !b.id.startsWith('CONFIG_') && b.status !== 'cancelled');
-    if (filter === 'today') {
-      return valid.filter(b => b.dateTime.startsWith(todayStr));
-    }
-    if (filter === 'week') {
-      return valid.filter(b => b.dateTime.substring(0, 10) >= sevenDaysAgoStr);
-    }
-    if (filter === 'month') {
-      return valid.filter(b => b.dateTime.startsWith(currentMonthPrefix));
-    }
-    return valid;
-  }, [initialBookings, filter, todayStr, sevenDaysAgoStr, currentMonthPrefix]);
+    return initialBookings.filter(
+      (b) =>
+        !b.id.startsWith('CONFIG_') &&
+        b.status !== 'cancelled' &&
+        matchesTimeFilter(b.dateTime, filterState, todayStr)
+    );
+  }, [initialBookings, filterState, todayStr]);
 
   // Filter Reception Logs
   const filteredReceptionLogs = useMemo(() => {
-    const valid = initialReceptionLogs.filter(r => !r.id.startsWith('CONFIG_'));
-    if (filter === 'today') {
-      return valid.filter(r => r.date === todayStr);
-    }
-    if (filter === 'week') {
-      return valid.filter(r => r.date >= sevenDaysAgoStr);
-    }
-    if (filter === 'month') {
-      return valid.filter(r => r.date.startsWith(currentMonthPrefix));
-    }
-    return valid;
-  }, [initialReceptionLogs, filter, todayStr, sevenDaysAgoStr, currentMonthPrefix]);
+    return initialReceptionLogs.filter(
+      (r) => !r.id.startsWith('CONFIG_') && matchesTimeFilter(r.date, filterState, todayStr)
+    );
+  }, [initialReceptionLogs, filterState, todayStr]);
 
   // 1. Source extraction logic from bookings & reception
   const sourceStats = useMemo(() => {
@@ -135,7 +143,7 @@ export default function DashboardClient({ initialBookings, initialReceptionLogs 
     return sorted;
   }, [filteredBookings]);
 
-  // 2. Walk-in vs Booking Ratios across Day, Week, Month, All Time
+  // 2. Walk-in vs Booking Ratios across Today, This Month, Last Month, and Active Filter
   const walkinRatios = useMemo(() => {
     const calc = (logs: ReceptionEntry[]) => {
       const total = logs.length;
@@ -159,17 +167,17 @@ export default function DashboardClient({ initialBookings, initialReceptionLogs 
     };
 
     const all = initialReceptionLogs.filter(l => !l.id.startsWith('CONFIG_'));
-    const day = all.filter(l => l.date === todayStr);
-    const week = all.filter(l => l.date >= sevenDaysAgoStr);
-    const month = all.filter(l => l.date.startsWith(currentMonthPrefix));
+    const day = all.filter(l => l.date === dateCtx.todayStr);
+    const thisMonth = all.filter(l => l.date.startsWith(dateCtx.thisMonth));
+    const lastMonth = all.filter(l => l.date.startsWith(dateCtx.lastMonth));
 
     return {
       today: calc(day),
-      week: calc(week),
-      month: calc(month),
-      all: calc(all)
+      thisMonth: calc(thisMonth),
+      lastMonth: calc(lastMonth),
+      active: calc(filteredReceptionLogs),
     };
-  }, [initialReceptionLogs, todayStr, sevenDaysAgoStr, currentMonthPrefix]);
+  }, [initialReceptionLogs, filteredReceptionLogs, dateCtx]);
 
   // 3. Repeat Customer Retention Rate & Loyal Customers List
   const loyalCustomerStats = useMemo(() => {
@@ -400,64 +408,31 @@ export default function DashboardClient({ initialBookings, initialReceptionLogs 
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-12">
       {/* Header & Controls */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
         <div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <span className="p-2 bg-orange-100 text-orange-600 rounded-xl">
               <PieChart className="w-5 h-5" />
             </span>
             <h1 className="text-xl sm:text-2xl font-bold text-slate-800">
-              Dashboard Báo Cáo & Phân Tích
+              Dashboard Báo Cáo &amp; Phân Tích
             </h1>
+            <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-orange-50 text-orange-700 border border-orange-200">
+              {filterLabel}
+            </span>
           </div>
           <p className="text-xs sm:text-sm text-slate-500 mt-1">
             Số liệu thời gian thực về nguồn khách, tỉ lệ vãng lai, khách quen và hiệu suất vận hành nhà hàng
           </p>
         </div>
 
-        {/* Filter Tabs */}
-        <div className="flex items-center gap-1.5 p-1 bg-slate-100 rounded-xl border border-slate-200 shrink-0 self-start sm:self-center">
-          <button
-            onClick={() => setFilter('today')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-              filter === 'today'
-                ? 'bg-white text-orange-600 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            Hôm nay
-          </button>
-          <button
-            onClick={() => setFilter('week')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-              filter === 'week'
-                ? 'bg-white text-orange-600 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            7 ngày qua
-          </button>
-          <button
-            onClick={() => setFilter('month')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-              filter === 'month'
-                ? 'bg-white text-orange-600 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            Tháng này
-          </button>
-          <button
-            onClick={() => setFilter('all')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-              filter === 'all'
-                ? 'bg-white text-orange-600 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            Tất cả
-          </button>
-        </div>
+        <TimeRangeFilterBar
+          value={filterState}
+          onChange={setFilterState}
+          todayStr={todayStr}
+          accent="orange"
+          availableMonths={availableMonths}
+        />
       </div>
 
       {/* Row 1: 4 Quick Stat Metric Cards (Bento) */}
@@ -491,11 +466,11 @@ export default function DashboardClient({ initialBookings, initialReceptionLogs 
           </div>
           <div>
             <div className="text-2xl sm:text-3xl font-extrabold text-emerald-600">
-              {walkinRatios[filter === 'today' ? 'today' : filter === 'week' ? 'week' : filter === 'month' ? 'month' : 'all'].walkinPct}%
+              {walkinRatios.active.walkinPct}%
             </div>
             <div className="text-xs text-slate-500 mt-1 flex items-center justify-between">
-              <span>Lễ tân đón: <strong>{walkinRatios[filter === 'today' ? 'today' : filter === 'week' ? 'week' : filter === 'month' ? 'month' : 'all'].walkinCount}</strong> lượt</span>
-              <span className="text-emerald-700 font-medium">({walkinRatios[filter === 'today' ? 'today' : filter === 'week' ? 'week' : filter === 'month' ? 'month' : 'all'].walkinGuests} khách)</span>
+              <span>Lễ tân đón: <strong>{walkinRatios.active.walkinCount}</strong> lượt</span>
+              <span className="text-emerald-700 font-medium">({walkinRatios.active.walkinGuests} khách)</span>
             </div>
           </div>
         </div>
@@ -622,7 +597,7 @@ export default function DashboardClient({ initialBookings, initialReceptionLogs 
               </span>
             </div>
 
-            {/* Comparison Cards: Day vs Week vs Month vs All */}
+            {/* Comparison Cards: Today vs This Month vs Last Month */}
             <div className="grid grid-cols-3 gap-2.5 sm:gap-3 mt-4">
               {/* Today */}
               <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/70 text-center space-y-1">
@@ -638,60 +613,68 @@ export default function DashboardClient({ initialBookings, initialReceptionLogs 
                 </div>
               </div>
 
-              {/* 7 Days */}
+              {/* This Month */}
               <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/70 text-center space-y-1">
-                <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">7 Ngày Qua</span>
+                <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                  {formatMonthVi(dateCtx.thisMonth)}
+                </span>
                 <div className="text-xl sm:text-2xl font-black text-slate-800">
-                  {walkinRatios.week.walkinPct}%
+                  {walkinRatios.thisMonth.walkinPct}%
                 </div>
                 <div className="text-[11px] text-slate-500">
-                  {walkinRatios.week.walkinCount} / {walkinRatios.week.total} lượt đón
+                  {walkinRatios.thisMonth.walkinCount} / {walkinRatios.thisMonth.total} lượt đón
                 </div>
                 <div className="text-[10px] text-emerald-600 font-semibold pt-0.5">
-                  {walkinRatios.week.walkinGuests} khách vãng lai
+                  {walkinRatios.thisMonth.walkinGuests} khách vãng lai
                 </div>
               </div>
 
-              {/* Month */}
+              {/* Last Month */}
               <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/70 text-center space-y-1">
-                <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Tháng Này</span>
+                <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                  {formatMonthVi(dateCtx.lastMonth)}
+                </span>
                 <div className="text-xl sm:text-2xl font-black text-slate-800">
-                  {walkinRatios.month.walkinPct}%
+                  {walkinRatios.lastMonth.walkinPct}%
                 </div>
                 <div className="text-[11px] text-slate-500">
-                  {walkinRatios.month.walkinCount} / {walkinRatios.month.total} lượt đón
+                  {walkinRatios.lastMonth.walkinCount} / {walkinRatios.lastMonth.total} lượt đón
                 </div>
                 <div className="text-[10px] text-emerald-600 font-semibold pt-0.5">
-                  {walkinRatios.month.walkinGuests} khách vãng lai
+                  {walkinRatios.lastMonth.walkinGuests} khách vãng lai
                 </div>
               </div>
             </div>
 
             {/* Mini Progress Ratio Visual */}
             <div className="mt-5 p-3.5 bg-emerald-50/50 rounded-xl border border-emerald-100 space-y-2">
+              <div className="flex items-center justify-between text-[11px] font-bold text-emerald-800">
+                <span>Đang xem: {filterLabel}</span>
+                <span>Tổng {walkinRatios.active.total} lượt đón</span>
+              </div>
               <div className="flex items-center justify-between text-xs font-medium text-slate-700">
                 <span className="flex items-center gap-1.5">
                   <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
-                  Khách vãng lai: <strong>{walkinRatios.all.walkinCount} lượt ({walkinRatios.all.walkinPct}%)</strong>
+                  Khách vãng lai: <strong>{walkinRatios.active.walkinCount} lượt ({walkinRatios.active.walkinPct}%)</strong>
                 </span>
                 <span className="flex items-center gap-1.5">
                   <span className="w-2.5 h-2.5 rounded-full bg-orange-500" />
-                  Khách đặt bàn: <strong>{walkinRatios.all.bookingCount} lượt ({100 - walkinRatios.all.walkinPct}%)</strong>
+                  Khách đặt bàn: <strong>{walkinRatios.active.bookingCount} lượt ({walkinRatios.active.total > 0 ? 100 - walkinRatios.active.walkinPct : 0}%)</strong>
                 </span>
               </div>
               <div className="h-3 w-full bg-orange-200 rounded-full overflow-hidden flex">
                 <div 
                   className="h-full bg-emerald-500 transition-all duration-500" 
-                  style={{ width: `${walkinRatios.all.walkinPct}%` }} 
+                  style={{ width: `${walkinRatios.active.walkinPct}%` }} 
                 />
                 <div 
                   className="h-full bg-orange-500 transition-all duration-500" 
-                  style={{ width: `${100 - walkinRatios.all.walkinPct}%` }} 
+                  style={{ width: `${walkinRatios.active.total > 0 ? 100 - walkinRatios.active.walkinPct : 0}%` }} 
                 />
               </div>
               <div className="flex justify-between text-[11px] text-slate-500 pt-1">
-                <span>Vãng lai trung bình: ~{Math.round(walkinRatios.all.walkinGuests / (walkinRatios.all.walkinCount || 1))} khách / bàn</span>
-                <span>Đặt trước trung bình: ~{Math.round(walkinRatios.all.bookingGuests / (walkinRatios.all.bookingCount || 1))} khách / bàn</span>
+                <span>Vãng lai trung bình: ~{Math.round(walkinRatios.active.walkinGuests / (walkinRatios.active.walkinCount || 1))} khách / bàn</span>
+                <span>Đặt trước trung bình: ~{Math.round(walkinRatios.active.bookingGuests / (walkinRatios.active.bookingCount || 1))} khách / bàn</span>
               </div>
             </div>
           </div>
