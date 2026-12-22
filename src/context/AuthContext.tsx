@@ -23,7 +23,6 @@ interface AuthContextType {
   canAccessDashboard: boolean;
   canAccessArchive: boolean;
   canAccessCms: boolean;
-  canAccessChat: boolean;
   openLoginModal: () => void;
   closeLoginModal: () => void;
   logout: () => Promise<void>;
@@ -43,7 +42,6 @@ const AuthContext = createContext<AuthContextType>({
   canAccessDashboard: false,
   canAccessArchive: false,
   canAccessCms: false,
-  canAccessChat: false,
   openLoginModal: () => {},
   closeLoginModal: () => {},
   logout: async () => {},
@@ -79,7 +77,6 @@ export function AuthProvider({
   const canAccessDashboard = isAdmin;
   const canAccessArchive = isAdmin || isSale;
   const canAccessCms = isSupervisorOrAdmin || isSale;
-  const canAccessChat = !!user;
 
   const openLoginModal = () => {
     setErrorMessage('');
@@ -169,7 +166,6 @@ export function AuthProvider({
         canAccessDashboard,
         canAccessArchive,
         canAccessCms,
-        canAccessChat,
         openLoginModal,
         closeLoginModal,
         logout: handleLogout,

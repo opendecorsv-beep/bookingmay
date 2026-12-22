@@ -1,4 +1,4 @@
-export type BookingStatus = 'pending' | 'confirmed' | 'completed' | 'cancelled';
+﻿export type BookingStatus = 'pending' | 'confirmed' | 'completed' | 'cancelled';
 export type TaskStatus = 'pending' | 'in_progress' | 'done' | 'clean';
 
 export interface Booking {
@@ -13,7 +13,7 @@ export interface Booking {
   specialRequest: string;
   status: BookingStatus;
   
-  // Trạng thái của từng bộ phận
+  // Tráº¡ng thÃ¡i cá»§a tá»«ng bá»™ pháº­n
   receptionStatus: TaskStatus;
   kitchenStatus: TaskStatus;
   floorStatus: TaskStatus;
@@ -51,17 +51,17 @@ export interface ReceptionEntry {
 
 export interface PartyMenuItem {
   name: string;
-  unit?: string; // ĐĨA, Bát, Con, Phần, KG, Nồi...
+  unit?: string; // ÄÄ¨A, BÃ¡t, Con, Pháº§n, KG, Ná»“i...
   quantity?: number | string; // 1, 0.7...
-  note?: string; // Ghi chú
+  note?: string; // Ghi chÃº
 }
 
 export interface PartyMenuSet {
   id: string;
-  title: string; // Thực Đơn 1
-  paxRange: string; // 8 - 10 Người/ Mâm
+  title: string; // Thá»±c ÄÆ¡n 1
+  paxRange: string; // 8 - 10 NgÆ°á»i/ MÃ¢m
   price: number; // 5000000
-  priceText: string; // 5.000.000 đ
+  priceText: string; // 5.000.000 Ä‘
   description?: string;
   items: PartyMenuItem[];
   createdAt?: string;
@@ -71,21 +71,21 @@ export interface PartyMenuSet {
 export const defaultPartyMenuSets: PartyMenuSet[] = [
   {
     id: "SET-01",
-    title: "Thực Đơn 1",
-    paxRange: "8 - 10 Người/ Mâm",
+    title: "Thá»±c ÄÆ¡n 1",
+    paxRange: "8 - 10 NgÆ°á»i/ MÃ¢m",
     price: 5000000,
-    priceText: "5.000.000 đ",
-    description: "Thực đơn tiệc tiêu chuẩn cho 8 - 10 người/ mâm gồm 9 món đặc sắc",
+    priceText: "5.000.000 Ä‘",
+    description: "Thá»±c Ä‘Æ¡n tiá»‡c tiÃªu chuáº©n cho 8 - 10 ngÆ°á»i/ mÃ¢m gá»“m 9 mÃ³n Ä‘áº·c sáº¯c",
     items: [
-      { name: "Gỏi Rau Càng Cua vs Thịt Bò Áp Chảo", unit: "ĐĨA", quantity: 1, note: "" },
-      { name: "Súp Măng Tây Cua Bể", unit: "Bát", quantity: 1, note: "" },
-      { name: "Gà Ta Hấp Nấm Lá Thơm", unit: "Con", quantity: 1, note: "" },
-      { name: "Thăn Bò Striploin Angus Nướng vs Sốt Tiêu Xanh", unit: "Phần", quantity: 1, note: "" },
-      { name: "Cá Hồi Áp Chảo vs Sốt Chanh Leo", unit: "KG", quantity: 1, note: "" },
-      { name: "Tôm Sú Bỏ Lò Phomai Ăn Kèm Bánh Mì Nướng", unit: "KG", quantity: 0.7, note: "" },
-      { name: "Lẩu Bầu Bắp Bò Sườn Non", unit: "Nồi", quantity: 1, note: "" },
-      { name: "Bầu Non Luộc Chấm Kho Quẹt", unit: "Đĩa", quantity: 1, note: "" },
-      { name: "Hoa Quả Tráng Miệng", unit: "Đĩa", quantity: 1, note: "" }
+      { name: "Gá»i Rau CÃ ng Cua vs Thá»‹t BÃ² Ãp Cháº£o", unit: "ÄÄ¨A", quantity: 1, note: "" },
+      { name: "SÃºp MÄƒng TÃ¢y Cua Bá»ƒ", unit: "BÃ¡t", quantity: 1, note: "" },
+      { name: "GÃ  Ta Háº¥p Náº¥m LÃ¡ ThÆ¡m", unit: "Con", quantity: 1, note: "" },
+      { name: "ThÄƒn BÃ² Striploin Angus NÆ°á»›ng vs Sá»‘t TiÃªu Xanh", unit: "Pháº§n", quantity: 1, note: "" },
+      { name: "CÃ¡ Há»“i Ãp Cháº£o vs Sá»‘t Chanh Leo", unit: "KG", quantity: 1, note: "" },
+      { name: "TÃ´m SÃº Bá» LÃ² Phomai Ä‚n KÃ¨m BÃ¡nh MÃ¬ NÆ°á»›ng", unit: "KG", quantity: 0.7, note: "" },
+      { name: "Láº©u Báº§u Báº¯p BÃ² SÆ°á»n Non", unit: "Ná»“i", quantity: 1, note: "" },
+      { name: "Báº§u Non Luá»™c Cháº¥m Kho Quáº¹t", unit: "ÄÄ©a", quantity: 1, note: "" },
+      { name: "Hoa Quáº£ TrÃ¡ng Miá»‡ng", unit: "ÄÄ©a", quantity: 1, note: "" }
     ],
     createdAt: "2026-10-16T00:00:00.000Z",
     updatedAt: "2026-10-16T00:00:00.000Z"
@@ -98,29 +98,29 @@ export const defaultReceptionLogs: ReceptionEntry[] = [];
 export const mockBookings: Booking[] = [
   {
     id: 'B001',
-    customerName: 'Nguyễn Văn A',
+    customerName: 'Nguyá»…n VÄƒn A',
     phone: '0901234567',
     dateTime: '2026-10-07T18:30:00+07:00',
     guestsCount: 4,
-    room: 'Mây 101',
-    menu: ['Set Menu A', 'Rượu Vang Đỏ'],
-    decorRequest: 'Trang trí bàn tiệc lãng mạn, có hoa hồng',
-    specialRequest: 'Khách VIP, phục vụ phòng riêng',
+    room: 'MÃ¢y 101',
+    menu: ['Set Menu A', 'RÆ°á»£u Vang Äá»'],
+    decorRequest: 'Trang trÃ­ bÃ n tiá»‡c lÃ£ng máº¡n, cÃ³ hoa há»“ng',
+    specialRequest: 'KhÃ¡ch VIP, phá»¥c vá»¥ phÃ²ng riÃªng',
     status: 'confirmed',
     receptionStatus: 'done',
     kitchenStatus: 'in_progress',
-    floorStatus: 'pending' // Chưa hoàn thành decor
+    floorStatus: 'pending' // ChÆ°a hoÃ n thÃ nh decor
   },
   {
     id: 'B002',
-    customerName: 'Trần Thị B',
+    customerName: 'Tráº§n Thá»‹ B',
     phone: '0912345678',
     dateTime: '2026-10-08T19:00:00+07:00',
     guestsCount: 10,
-    room: 'Mây 201',
-    menu: ['A la carte', 'Bánh sinh nhật'],
-    decorRequest: 'Sinh nhật, bong bóng Happy Birthday',
-    specialRequest: 'Người nhà dị ứng hải sản',
+    room: 'MÃ¢y 201',
+    menu: ['A la carte', 'BÃ¡nh sinh nháº­t'],
+    decorRequest: 'Sinh nháº­t, bong bÃ³ng Happy Birthday',
+    specialRequest: 'NgÆ°á»i nhÃ  dá»‹ á»©ng háº£i sáº£n',
     status: 'pending',
     receptionStatus: 'pending',
     kitchenStatus: 'pending',
@@ -128,14 +128,14 @@ export const mockBookings: Booking[] = [
   },
   {
     id: 'B003',
-    customerName: 'Lê Văn C',
+    customerName: 'LÃª VÄƒn C',
     phone: '0987654321',
     dateTime: '2026-10-07T20:00:00+07:00',
     guestsCount: 2,
-    room: 'Mây 102',
+    room: 'MÃ¢y 102',
     menu: ['Set Menu B'],
-    decorRequest: 'Không',
-    specialRequest: 'Ghi chú cầu hôn',
+    decorRequest: 'KhÃ´ng',
+    specialRequest: 'Ghi chÃº cáº§u hÃ´n',
     status: 'confirmed',
     receptionStatus: 'done',
     kitchenStatus: 'done',
@@ -148,7 +148,7 @@ export interface SeafoodItem {
   name: string;
   qty: string;
   size: string;
-  isUrgent?: boolean; // Tình trạng đẩy hàng (hàng ngợp cần đẩy gấp)
+  isUrgent?: boolean; // TÃ¬nh tráº¡ng Ä‘áº©y hÃ ng (hÃ ng ngá»£p cáº§n Ä‘áº©y gáº¥p)
   urgentNote?: string;
 }
 
@@ -163,15 +163,15 @@ export interface SeafoodCategory {
 export const defaultSeafoodCategories: SeafoodCategory[] = [
   {
     id: "tom",
-    title: "Tôm",
+    title: "TÃ´m",
     color: "border-orange-200",
     bgHeader: "bg-orange-50/50",
     items: [
-      { id: "tom_1", name: "Hùm Alaska", qty: "8 con", size: "size 2-3kg" },
-      { id: "tom_2", name: "Hùm Úc", qty: "10 con", size: "size 1,5- 2kg" },
-      { id: "tom_3", name: "Hùm Baby", qty: "47 con", size: "size 0,3-0,5kg" },
-      { id: "tom_4", name: "Hùm Bông", qty: "19 con", size: "size 0,8- 1kg" },
-      { id: "tom_5", name: "Mũ Ni", qty: "11 con", size: "0,3-0,8kg" },
+      { id: "tom_1", name: "HÃ¹m Alaska", qty: "8 con", size: "size 2-3kg" },
+      { id: "tom_2", name: "HÃ¹m Ãšc", qty: "10 con", size: "size 1,5- 2kg" },
+      { id: "tom_3", name: "HÃ¹m Baby", qty: "47 con", size: "size 0,3-0,5kg" },
+      { id: "tom_4", name: "HÃ¹m BÃ´ng", qty: "19 con", size: "size 0,8- 1kg" },
+      { id: "tom_5", name: "MÅ© Ni", qty: "11 con", size: "0,3-0,8kg" },
     ]
   },
   {
@@ -180,42 +180,42 @@ export const defaultSeafoodCategories: SeafoodCategory[] = [
     color: "border-red-200",
     bgHeader: "bg-red-50/50",
     items: [
-      { id: "cua_1", name: "Cua hoàng đế", qty: "11 con", size: "2,5-3kg" },
-      { id: "cua_2", name: "Cua gạch", qty: "Liên hệ", size: "" },
-      { id: "cua_3", name: "Cua thịt", qty: "Liên hệ", size: "" },
+      { id: "cua_1", name: "Cua hoÃ ng Ä‘áº¿", qty: "11 con", size: "2,5-3kg" },
+      { id: "cua_2", name: "Cua gáº¡ch", qty: "LiÃªn há»‡", size: "" },
+      { id: "cua_3", name: "Cua thá»‹t", qty: "LiÃªn há»‡", size: "" },
     ]
   },
   {
     id: "ca",
-    title: "Cá",
+    title: "CÃ¡",
     color: "border-blue-200",
     bgHeader: "bg-blue-50/50",
     items: [
-      { id: "ca_1", name: "Mú đỏ", qty: "9 con", size: "1,7 -2kg" },
-      { id: "ca_2", name: "Mú đen", qty: "11 con", size: "1,7-2kg" },
-      { id: "ca_3", name: "Bơn vàng", qty: "5 con", size: "1,7-2kg" },
-      { id: "ca_4", name: "Bơn nâu", qty: "5 con", size: "1,5-1,8kg" },
-      { id: "ca_5", name: "Cá mặt quỷ", qty: "6 con", size: "1,7-2,2kg" },
-      { id: "ca_6", name: "Cá lăng", qty: "6 con", size: "3-4kg" },
-      { id: "ca_7", name: "Cá bò giáp", qty: "6 con", size: "2-2,5kg" },
-      { id: "ca_8", name: "Cá tầm", qty: "8 con", size: "2-3kg" },
-      { id: "ca_9", name: "Cá chình hoa", qty: "2 con", size: "4-5kg" },
-      { id: "ca_10", name: "Cá chình trắng", qty: "21 con", size: "1,2-1,5kg" },
+      { id: "ca_1", name: "MÃº Ä‘á»", qty: "9 con", size: "1,7 -2kg" },
+      { id: "ca_2", name: "MÃº Ä‘en", qty: "11 con", size: "1,7-2kg" },
+      { id: "ca_3", name: "BÆ¡n vÃ ng", qty: "5 con", size: "1,7-2kg" },
+      { id: "ca_4", name: "BÆ¡n nÃ¢u", qty: "5 con", size: "1,5-1,8kg" },
+      { id: "ca_5", name: "CÃ¡ máº·t quá»·", qty: "6 con", size: "1,7-2,2kg" },
+      { id: "ca_6", name: "CÃ¡ lÄƒng", qty: "6 con", size: "3-4kg" },
+      { id: "ca_7", name: "CÃ¡ bÃ² giÃ¡p", qty: "6 con", size: "2-2,5kg" },
+      { id: "ca_8", name: "CÃ¡ táº§m", qty: "8 con", size: "2-3kg" },
+      { id: "ca_9", name: "CÃ¡ chÃ¬nh hoa", qty: "2 con", size: "4-5kg" },
+      { id: "ca_10", name: "CÃ¡ chÃ¬nh tráº¯ng", qty: "21 con", size: "1,2-1,5kg" },
     ]
   },
   {
     id: "oc",
-    title: "Ốc & Ngao Sò",
+    title: "á»c & Ngao SÃ²",
     color: "border-purple-200",
     bgHeader: "bg-purple-50/50",
     items: [
-      { id: "oc_1", name: "Nữ hoàng", qty: "5 con", size: "1,6-2kg" },
-      { id: "oc_2", name: "Sò dương", qty: "6 con", size: "1kg 4-5 con" },
-      { id: "oc_3", name: "Sò bung", qty: "4 con", size: "8 lạng 4 con" },
-      { id: "oc_4", name: "Vòi voi canada", qty: "3 con", size: "0,8-1kg" },
-      { id: "oc_5", name: "Tu hài", qty: "Liên hệ", size: "" },
-      { id: "oc_6", name: "Ốc hương", qty: "Liên hệ", size: "" },
-      { id: "oc_7", name: "Bào ngư", qty: "200 con", size: "" },
+      { id: "oc_1", name: "Ná»¯ hoÃ ng", qty: "5 con", size: "1,6-2kg" },
+      { id: "oc_2", name: "SÃ² dÆ°Æ¡ng", qty: "6 con", size: "1kg 4-5 con" },
+      { id: "oc_3", name: "SÃ² bung", qty: "4 con", size: "8 láº¡ng 4 con" },
+      { id: "oc_4", name: "VÃ²i voi canada", qty: "3 con", size: "0,8-1kg" },
+      { id: "oc_5", name: "Tu hÃ i", qty: "LiÃªn há»‡", size: "" },
+      { id: "oc_6", name: "á»c hÆ°Æ¡ng", qty: "LiÃªn há»‡", size: "" },
+      { id: "oc_7", name: "BÃ o ngÆ°", qty: "200 con", size: "" },
     ]
   }
 ];
@@ -253,21 +253,21 @@ export interface CommissionEntry {
   id: string; // e.g. "CMS-20261020-1234"
   date: string; // "YYYY-MM-DD"
   time: string; // "HH:mm"
-  staffName: string; // e.g. "Ngô Nguyễn Khánh Ly"
+  staffName: string; // e.g. "NgÃ´ Nguyá»…n KhÃ¡nh Ly"
   category: CommissionCategory;
-  productName?: string; // e.g. "Cá bơn", "Vang > 3tr", "Bàn booking T2-T5"
-  unitPriceOrReward: number; // VNĐ
-  quantity: number; // Số lượng (con, chai, bàn...)
-  billAmount?: number; // Tổng bill gốc nếu tính % bill
-  billPercent?: number; // 1% hoặc 2%
-  billFoodAmount?: number; // Tổng tiền đồ ăn thực tế được tính hoa hồng
-  billExcludedAmount?: number; // Tổng tiền bia, rượu, decor, nước, vat bị loại trừ
-  billItemsSummary?: string; // Tóm tắt danh sách món đồ ăn đã bóc tách
-  billImageUrl?: string; // Ảnh hóa đơn đính kèm (base64 thumbnail hoặc URL)
-  totalReward: number; // Tổng tiền thưởng nhận được (VNĐ)
-  tableOrRoom?: string; // Bàn / phòng phục vụ (vd: "Mây 102", "Bàn 14")
-  note?: string; // Ghi chú thêm
-  createdByName: string; // "Giám Sát Tiến", "Quản Lý Mây"
+  productName?: string; // e.g. "CÃ¡ bÆ¡n", "Vang > 3tr", "BÃ n booking T2-T5"
+  unitPriceOrReward: number; // VNÄ
+  quantity: number; // Sá»‘ lÆ°á»£ng (con, chai, bÃ n...)
+  billAmount?: number; // Tá»•ng bill gá»‘c náº¿u tÃ­nh % bill
+  billPercent?: number; // 1% hoáº·c 2%
+  billFoodAmount?: number; // Tá»•ng tiá»n Ä‘á»“ Äƒn thá»±c táº¿ Ä‘Æ°á»£c tÃ­nh hoa há»“ng
+  billExcludedAmount?: number; // Tá»•ng tiá»n bia, rÆ°á»£u, decor, nÆ°á»›c, vat bá»‹ loáº¡i trá»«
+  billItemsSummary?: string; // TÃ³m táº¯t danh sÃ¡ch mÃ³n Ä‘á»“ Äƒn Ä‘Ã£ bÃ³c tÃ¡ch
+  billImageUrl?: string; // áº¢nh hÃ³a Ä‘Æ¡n Ä‘Ã­nh kÃ¨m (base64 thumbnail hoáº·c URL)
+  totalReward: number; // Tá»•ng tiá»n thÆ°á»Ÿng nháº­n Ä‘Æ°á»£c (VNÄ)
+  tableOrRoom?: string; // BÃ n / phÃ²ng phá»¥c vá»¥ (vd: "MÃ¢y 102", "BÃ n 14")
+  note?: string; // Ghi chÃº thÃªm
+  createdByName: string; // "GiÃ¡m SÃ¡t Tiáº¿n", "Quáº£n LÃ½ MÃ¢y"
   createdById: string; // "tiengs", "gshuy", "maybmt"
   createdAt: string; // ISO string
 }
@@ -276,27 +276,27 @@ export interface CommissionProductReward {
   id: string;
   name: string;
   category: 'seafood' | 'meat' | 'wine';
-  reward: number; // VNĐ
+  reward: number; // VNÄ
   unit: string;
 }
 
 export const CMS_STANDARD_PRODUCTS: CommissionProductReward[] = [
-  { id: 'ca-bon', name: 'Cá bơn', category: 'seafood', reward: 100000, unit: 'con/phần' },
-  { id: 'mu-do', name: 'Cá mú đỏ', category: 'seafood', reward: 50000, unit: 'con/phần' },
-  { id: 'mu-ni', name: 'Mú ni', category: 'seafood', reward: 30000, unit: 'con/phần' },
-  { id: 'bo-bien', name: 'Bọ biển', category: 'seafood', reward: 30000, unit: 'con/phần' },
-  { id: 'hum-uc', name: 'Hùm Úc', category: 'seafood', reward: 100000, unit: 'con/phần' },
-  { id: 'hum-bong', name: 'Hùm bông', category: 'seafood', reward: 50000, unit: 'con/phần' },
-  { id: 'alaska', name: 'Alaska', category: 'seafood', reward: 100000, unit: 'con/phần' },
-  { id: 'tomahawk-wagyu', name: 'Tomahawk / Wagyu', category: 'meat', reward: 50000, unit: 'phần' },
-  { id: 'oc-nu-hoang', name: 'Ốc nữ hoàng', category: 'seafood', reward: 50000, unit: 'con/phần' },
-  { id: 'voi-voi', name: 'Vòi voi', category: 'seafood', reward: 50000, unit: 'con/phần' },
-  { id: 'cua-hoang-de', name: 'Cua hoàng đế', category: 'seafood', reward: 100000, unit: 'con/phần' },
+  { id: 'ca-bon', name: 'CÃ¡ bÆ¡n', category: 'seafood', reward: 100000, unit: 'con/pháº§n' },
+  { id: 'mu-do', name: 'CÃ¡ mÃº Ä‘á»', category: 'seafood', reward: 50000, unit: 'con/pháº§n' },
+  { id: 'mu-ni', name: 'MÃº ni', category: 'seafood', reward: 30000, unit: 'con/pháº§n' },
+  { id: 'bo-bien', name: 'Bá» biá»ƒn', category: 'seafood', reward: 30000, unit: 'con/pháº§n' },
+  { id: 'hum-uc', name: 'HÃ¹m Ãšc', category: 'seafood', reward: 100000, unit: 'con/pháº§n' },
+  { id: 'hum-bong', name: 'HÃ¹m bÃ´ng', category: 'seafood', reward: 50000, unit: 'con/pháº§n' },
+  { id: 'alaska', name: 'Alaska', category: 'seafood', reward: 100000, unit: 'con/pháº§n' },
+  { id: 'tomahawk-wagyu', name: 'Tomahawk / Wagyu', category: 'meat', reward: 50000, unit: 'pháº§n' },
+  { id: 'oc-nu-hoang', name: 'á»c ná»¯ hoÃ ng', category: 'seafood', reward: 50000, unit: 'con/pháº§n' },
+  { id: 'voi-voi', name: 'VÃ²i voi', category: 'seafood', reward: 50000, unit: 'con/pháº§n' },
+  { id: 'cua-hoang-de', name: 'Cua hoÃ ng Ä‘áº¿', category: 'seafood', reward: 100000, unit: 'con/pháº§n' },
 ];
 
 export const CMS_WINE_PRODUCTS: CommissionProductReward[] = [
-  { id: 'wine-over-3m', name: 'Rượu Vang > 3.000.000 đ/chai', category: 'wine', reward: 150000, unit: 'chai' },
-  { id: 'wine-under-3m', name: 'Rượu Vang ≤ 3.000.000 đ/chai', category: 'wine', reward: 100000, unit: 'chai' },
+  { id: 'wine-over-3m', name: 'RÆ°á»£u Vang > 3.000.000 Ä‘/chai', category: 'wine', reward: 150000, unit: 'chai' },
+  { id: 'wine-under-3m', name: 'RÆ°á»£u Vang â‰¤ 3.000.000 Ä‘/chai', category: 'wine', reward: 100000, unit: 'chai' },
 ];
 
 export interface RestaurantStaff {
@@ -307,41 +307,41 @@ export interface RestaurantStaff {
 }
 
 export const RESTAURANT_STAFF_LIST: RestaurantStaff[] = [
-  { stt: 1, name: "Lê Thị Thanh Thuý", phone: "0338144180", role: "Phục vụ" },
-  { stt: 2, name: "Lê Thị Thuỳ Trâm", phone: "0822240969", role: "Phục vụ" },
-  { stt: 3, name: "Lương Huyền Linh", phone: "0359517075", role: "Phục vụ" },
-  { stt: 4, name: "Nguyễn Thị Thanh Mai", phone: "0933444225", role: "Giám sát" },
-  { stt: 5, name: "Ngô Nguyễn Khánh Ly", phone: "0835198971", role: "Phục vụ" },
-  { stt: 6, name: "Ngô Nguyễn Thúy Vy", phone: "0328633427", role: "Captain" },
-  { stt: 7, name: "Phạm Thị Quỳnh Như", phone: "0338217057", role: "Phục vụ" },
-  { stt: 8, name: "Phạm Trần Mỹ Tâm", phone: "0947548919", role: "Thu ngân" },
-  { stt: 9, name: "Trương Ánh Tuyết", phone: "0329960862", role: "Phục vụ" },
-  { stt: 10, name: "Trần Diệu Xoan", phone: "0943439248", role: "Thu ngân" },
-  { stt: 11, name: "Trần Thị Bích Loan", phone: "0813505008", role: "Phục vụ" },
-  { stt: 12, name: "Trần Thị Phương Linh", phone: "0347654452", role: "Phục vụ" },
-  { stt: 15, name: "Trần Thị Thùy Linh", phone: "0932497747", role: "Nhân viên bếp" },
-  { stt: 18, name: "Bùi Thị Hồng Thúy", phone: "0398409429", role: "Lễ tân" },
-  { stt: 20, name: "Vũ Thị Lâm Nhi", phone: "0964650510", role: "Lễ tân" },
-  { stt: 21, name: "Võ Thị Ánh Hồng", phone: "0898372482", role: "Phục vụ" },
-  { stt: 22, name: "Nguyễn Thị Kim Trúc", phone: "0813432794", role: "Phục vụ" },
-  { stt: 25, name: "Đào Thị Ngọc Huyền", phone: "0965367186", role: "Phục vụ" },
-  { stt: 26, name: "Phạm Thị Kim Yến", phone: "0399509187", role: "Phục vụ" },
-  { stt: 31, name: "Đoàn Thị Nhật Ánh", phone: "0965801826", role: "Nhân viên" },
-  { stt: 32, name: "Nguyễn Thị Ngọc Hà", phone: "0877560735", role: "Phục vụ" },
-  { stt: 33, name: "Vũ Thị Tuyết Mai", phone: "0366889818", role: "Phục vụ" },
-  { stt: 34, name: "Lê Thị Như Quỳnh", phone: "0949903324", role: "Lễ tân" },
-  { stt: 35, name: "Nguyễn Thị Là", phone: "0352200584", role: "Phục vụ" },
-  { stt: 36, name: "Đào Thị Nga", phone: "0965501710", role: "Phục vụ" },
-  { stt: 38, name: "Nguyễn Thị Ngọc Bích", phone: "0795888186", role: "Phục vụ" },
-  { stt: 40, name: "Nguyễn Thị Ngọc Cúc", phone: "0946613083", role: "Phục vụ" },
-  { stt: 41, name: "Bùi Thị Thanh Tuyền", phone: "0823648314", role: "Phục vụ" },
-  { stt: 42, name: "Lê Thị Thùy Trang", phone: "0926688188", role: "CSKH" },
-  { stt: 43, name: "Lê Nguyễn Anh Huy", phone: "", role: "Giám sát" },
-  { stt: 44, name: "Đồng Văn Tiến", phone: "", role: "Giám sát" },
-  { stt: 45, name: "Diễm Phố Núi", phone: "", role: "CTV" },
-  { stt: 46, name: "Nguyễn Thị Lan Anh", phone: "", role: "Giám sát" },
-  { stt: 47, name: "Khổng Văn Danh", phone: "", role: "Phục vụ" },
-  { stt: 48, name: "Nguyễn Minh Đạt", phone: "", role: "Phục vụ" },
+  { stt: 1, name: "LÃª Thá»‹ Thanh ThuÃ½", phone: "0338144180", role: "Phá»¥c vá»¥" },
+  { stt: 2, name: "LÃª Thá»‹ Thuá»³ TrÃ¢m", phone: "0822240969", role: "Phá»¥c vá»¥" },
+  { stt: 3, name: "LÆ°Æ¡ng Huyá»n Linh", phone: "0359517075", role: "Phá»¥c vá»¥" },
+  { stt: 4, name: "Nguyá»…n Thá»‹ Thanh Mai", phone: "0933444225", role: "GiÃ¡m sÃ¡t" },
+  { stt: 5, name: "NgÃ´ Nguyá»…n KhÃ¡nh Ly", phone: "0835198971", role: "Phá»¥c vá»¥" },
+  { stt: 6, name: "NgÃ´ Nguyá»…n ThÃºy Vy", phone: "0328633427", role: "Captain" },
+  { stt: 7, name: "Pháº¡m Thá»‹ Quá»³nh NhÆ°", phone: "0338217057", role: "Phá»¥c vá»¥" },
+  { stt: 8, name: "Pháº¡m Tráº§n Má»¹ TÃ¢m", phone: "0947548919", role: "Thu ngÃ¢n" },
+  { stt: 9, name: "TrÆ°Æ¡ng Ãnh Tuyáº¿t", phone: "0329960862", role: "Phá»¥c vá»¥" },
+  { stt: 10, name: "Tráº§n Diá»‡u Xoan", phone: "0943439248", role: "Thu ngÃ¢n" },
+  { stt: 11, name: "Tráº§n Thá»‹ BÃ­ch Loan", phone: "0813505008", role: "Phá»¥c vá»¥" },
+  { stt: 12, name: "Tráº§n Thá»‹ PhÆ°Æ¡ng Linh", phone: "0347654452", role: "Phá»¥c vá»¥" },
+  { stt: 15, name: "Tráº§n Thá»‹ ThÃ¹y Linh", phone: "0932497747", role: "NhÃ¢n viÃªn báº¿p" },
+  { stt: 18, name: "BÃ¹i Thá»‹ Há»“ng ThÃºy", phone: "0398409429", role: "Lá»… tÃ¢n" },
+  { stt: 20, name: "VÅ© Thá»‹ LÃ¢m Nhi", phone: "0964650510", role: "Lá»… tÃ¢n" },
+  { stt: 21, name: "VÃµ Thá»‹ Ãnh Há»“ng", phone: "0898372482", role: "Phá»¥c vá»¥" },
+  { stt: 22, name: "Nguyá»…n Thá»‹ Kim TrÃºc", phone: "0813432794", role: "Phá»¥c vá»¥" },
+  { stt: 25, name: "ÄÃ o Thá»‹ Ngá»c Huyá»n", phone: "0965367186", role: "Phá»¥c vá»¥" },
+  { stt: 26, name: "Pháº¡m Thá»‹ Kim Yáº¿n", phone: "0399509187", role: "Phá»¥c vá»¥" },
+  { stt: 31, name: "ÄoÃ n Thá»‹ Nháº­t Ãnh", phone: "0965801826", role: "NhÃ¢n viÃªn" },
+  { stt: 32, name: "Nguyá»…n Thá»‹ Ngá»c HÃ ", phone: "0877560735", role: "Phá»¥c vá»¥" },
+  { stt: 33, name: "VÅ© Thá»‹ Tuyáº¿t Mai", phone: "0366889818", role: "Phá»¥c vá»¥" },
+  { stt: 34, name: "LÃª Thá»‹ NhÆ° Quá»³nh", phone: "0949903324", role: "Lá»… tÃ¢n" },
+  { stt: 35, name: "Nguyá»…n Thá»‹ LÃ ", phone: "0352200584", role: "Phá»¥c vá»¥" },
+  { stt: 36, name: "ÄÃ o Thá»‹ Nga", phone: "0965501710", role: "Phá»¥c vá»¥" },
+  { stt: 38, name: "Nguyá»…n Thá»‹ Ngá»c BÃ­ch", phone: "0795888186", role: "Phá»¥c vá»¥" },
+  { stt: 40, name: "Nguyá»…n Thá»‹ Ngá»c CÃºc", phone: "0946613083", role: "Phá»¥c vá»¥" },
+  { stt: 41, name: "BÃ¹i Thá»‹ Thanh Tuyá»n", phone: "0823648314", role: "Phá»¥c vá»¥" },
+  { stt: 42, name: "LÃª Thá»‹ ThÃ¹y Trang", phone: "0926688188", role: "CSKH" },
+  { stt: 43, name: "LÃª Nguyá»…n Anh Huy", phone: "", role: "GiÃ¡m sÃ¡t" },
+  { stt: 44, name: "Äá»“ng VÄƒn Tiáº¿n", phone: "", role: "GiÃ¡m sÃ¡t" },
+  { stt: 45, name: "Diá»…m Phá»‘ NÃºi", phone: "", role: "CTV" },
+  { stt: 46, name: "Nguyá»…n Thá»‹ Lan Anh", phone: "", role: "GiÃ¡m sÃ¡t" },
+  { stt: 47, name: "Khá»•ng VÄƒn Danh", phone: "", role: "Phá»¥c vá»¥" },
+  { stt: 48, name: "Nguyá»…n Minh Äáº¡t", phone: "", role: "Phá»¥c vá»¥" },
 ];
 
 export const defaultStaffCommissions: CommissionEntry[] = [];
@@ -355,7 +355,7 @@ export interface AuthUser {
 }
 
 // ---------------------------------------------------------------------------
-// CSKH (CHĂM SÓC KHÁCH HÀNG & HÓA ĐƠN CHỮ - KHÔNG LƯU ẢNH)
+// CSKH (CHÄ‚M SÃ“C KHÃCH HÃ€NG & HÃ“A ÄÆ N CHá»® - KHÃ”NG LÆ¯U áº¢NH)
 // ---------------------------------------------------------------------------
 
 export interface CustomerExcelVisit {
@@ -378,10 +378,10 @@ export interface CustomerProfile {
 }
 
 export interface CskhBillItem {
-  n: string; // Tên món
-  q: number; // Số lượng
-  p: number; // Đơn giá
-  t: number; // Thành tiền
+  n: string; // TÃªn mÃ³n
+  q: number; // Sá»‘ lÆ°á»£ng
+  p: number; // ÄÆ¡n giÃ¡
+  t: number; // ThÃ nh tiá»n
   f?: boolean; // isFood
 }
 
@@ -402,150 +402,4 @@ export interface CskhBill {
   note?: string;
   createdAt: string;
 }
-
-// Legacy Chat types kept minimal only if needed; Chat VIP module is replaced by CSKH.
-export type ChatStationId = string;
-export type ChatChannel = 'general' | 'cashier' | 'kitchen' | 'supervisor' | 'vip';
-export type ChatMessageType = string;
-export interface ChatMessage {
-  id: string;
-  senderStation: ChatStationId;
-  stationName: string;
-  senderName: string;
-  channel: ChatChannel;
-  content: string;
-  type: ChatMessageType;
-  isUrgent: boolean;
-  createdAt: string;
-  roomTag?: string;
-}
-
-export interface ChatStationConfig {
-  id: ChatStationId;
-  name: string;
-  shortName: string;
-  category: 'vip' | 'support' | 'management';
-  color: string;
-  badgeBg: string;
-  badgeBorder: string;
-  iconName: string;
-}
-
-export const CHAT_STATIONS: ChatStationConfig[] = [
-  { id: 'thu_ngan', name: 'Quầy Thu Ngân', shortName: 'Thu Ngân', category: 'support', color: 'text-emerald-700', badgeBg: 'bg-emerald-50', badgeBorder: 'border-emerald-300', iconName: 'CreditCard' },
-  { id: 'giam_sat', name: 'Giám Sát Trực Ca', shortName: 'Giám Sát', category: 'management', color: 'text-purple-700', badgeBg: 'bg-purple-50', badgeBorder: 'border-purple-300', iconName: 'ShieldCheck' },
-  { id: 'bep', name: 'Bếp / Tiếp Thực', shortName: 'Bếp', category: 'support', color: 'text-orange-700', badgeBg: 'bg-orange-50', badgeBorder: 'border-orange-300', iconName: 'Utensils' },
-  { id: 'bar', name: 'Quầy Bar / Nước', shortName: 'Quầy Bar', category: 'support', color: 'text-blue-700', badgeBg: 'bg-blue-50', badgeBorder: 'border-blue-300', iconName: 'Wine' },
-  { id: 'le_tan', name: 'Lễ Tân / Cửa Đón', shortName: 'Lễ Tân', category: 'support', color: 'text-pink-700', badgeBg: 'bg-pink-50', badgeBorder: 'border-pink-300', iconName: 'BellRing' },
-  
-  // Tầng 1 VIP
-  { id: 'vip_101', name: 'Phòng VIP 101', shortName: 'VIP 101', category: 'vip', color: 'text-amber-800', badgeBg: 'bg-amber-50', badgeBorder: 'border-amber-300', iconName: 'Crown' },
-  { id: 'vip_102', name: 'Phòng VIP 102', shortName: 'VIP 102', category: 'vip', color: 'text-amber-800', badgeBg: 'bg-amber-50', badgeBorder: 'border-amber-300', iconName: 'Crown' },
-  { id: 'vip_103', name: 'Phòng VIP 103', shortName: 'VIP 103', category: 'vip', color: 'text-amber-800', badgeBg: 'bg-amber-50', badgeBorder: 'border-amber-300', iconName: 'Crown' },
-  { id: 'vip_104', name: 'Phòng VIP 104', shortName: 'VIP 104', category: 'vip', color: 'text-amber-800', badgeBg: 'bg-amber-50', badgeBorder: 'border-amber-300', iconName: 'Crown' },
-  { id: 'vip_105', name: 'Phòng VIP 105', shortName: 'VIP 105', category: 'vip', color: 'text-amber-800', badgeBg: 'bg-amber-50', badgeBorder: 'border-amber-300', iconName: 'Crown' },
-  { id: 'vip_106', name: 'Phòng VIP 106', shortName: 'VIP 106', category: 'vip', color: 'text-amber-800', badgeBg: 'bg-amber-50', badgeBorder: 'border-amber-300', iconName: 'Crown' },
-
-  // Tầng 2 VIP (Không có sảnh)
-  { id: 'vip_201', name: 'Phòng VIP 201', shortName: 'VIP 201', category: 'vip', color: 'text-amber-800', badgeBg: 'bg-amber-50', badgeBorder: 'border-amber-300', iconName: 'Crown' },
-  { id: 'vip_202', name: 'Phòng VIP 202', shortName: 'VIP 202', category: 'vip', color: 'text-amber-800', badgeBg: 'bg-amber-50', badgeBorder: 'border-amber-300', iconName: 'Crown' },
-  { id: 'vip_203', name: 'Phòng VIP 203', shortName: 'VIP 203', category: 'vip', color: 'text-amber-800', badgeBg: 'bg-amber-50', badgeBorder: 'border-amber-300', iconName: 'Crown' },
-  { id: 'vip_204', name: 'Phòng VIP 204', shortName: 'VIP 204', category: 'vip', color: 'text-amber-800', badgeBg: 'bg-amber-50', badgeBorder: 'border-amber-300', iconName: 'Crown' },
-  { id: 'vip_205', name: 'Phòng VIP 205', shortName: 'VIP 205', category: 'vip', color: 'text-amber-800', badgeBg: 'bg-amber-50', badgeBorder: 'border-amber-300', iconName: 'Crown' },
-
-  // Tầng 3 VIP
-  { id: 'vip_301', name: 'Phòng VIP 301', shortName: 'VIP 301', category: 'vip', color: 'text-amber-800', badgeBg: 'bg-amber-50', badgeBorder: 'border-amber-300', iconName: 'Crown' },
-  { id: 'vip_302', name: 'Phòng VIP 302', shortName: 'VIP 302', category: 'vip', color: 'text-amber-800', badgeBg: 'bg-amber-50', badgeBorder: 'border-amber-300', iconName: 'Crown' },
-  { id: 'vip_303', name: 'Phòng VIP 303', shortName: 'VIP 303', category: 'vip', color: 'text-amber-800', badgeBg: 'bg-amber-50', badgeBorder: 'border-amber-300', iconName: 'Crown' },
-  { id: 'vip_304', name: 'Phòng VIP 304', shortName: 'VIP 304', category: 'vip', color: 'text-amber-800', badgeBg: 'bg-amber-50', badgeBorder: 'border-amber-300', iconName: 'Crown' },
-
-  // Tầng 4 Sảnh (Toàn bộ sảnh ở tầng 4)
-  { id: 'sanh', name: 'Sảnh Tầng 4 (Bàn 1 - 25)', shortName: 'Sảnh Tầng 4', category: 'vip', color: 'text-sky-800', badgeBg: 'bg-sky-50', badgeBorder: 'border-sky-300', iconName: 'DoorOpen' },
-];
-
-export interface ChatPreset {
-  id: string;
-  label: string;
-  content: string;
-  type: ChatMessageType;
-  isUrgent: boolean;
-  targetRole: string;
-  icon: string;
-  btnClass: string;
-}
-
-export const CHAT_PRESETS: ChatPreset[] = [
-  {
-    id: 'req_bill',
-    label: 'Xin in tạm tính',
-    content: 'Xin Thu Ngân in tạm tính / hóa đơn bàn này',
-    type: 'bill_request',
-    isUrgent: true,
-    targetRole: 'Thu Ngân',
-    icon: '🧾',
-    btnClass: 'bg-rose-50 hover:bg-rose-100 text-rose-700 border-rose-300',
-  },
-  {
-    id: 'rush_dish',
-    label: 'Giục ra món nhanh',
-    content: 'Khách VIP đang chờ, xin Bếp ưu tiên ra món nhanh',
-    type: 'rush_dish',
-    isUrgent: true,
-    targetRole: 'Bếp',
-    icon: '⏳',
-    btnClass: 'bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-300',
-  },
-  {
-    id: 'add_ice',
-    label: 'Xin thêm đá / nước lọc',
-    content: 'Bàn cần châm thêm đá và nước lọc',
-    type: 'drink_ice',
-    isUrgent: false,
-    targetRole: 'Bar',
-    icon: '🧊',
-    btnClass: 'bg-blue-50 hover:bg-blue-100 text-blue-700 border-blue-200',
-  },
-  {
-    id: 'add_supplies',
-    label: 'Thêm chén đũa / ly vang',
-    content: 'Xin tiếp thực hỗ trợ thêm chén đũa / ly vang',
-    type: 'supplies',
-    isUrgent: false,
-    targetRole: 'Tiếp Thực',
-    icon: '🥢',
-    btnClass: 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200',
-  },
-  {
-    id: 'call_supervisor',
-    label: 'Cần Giám Sát gấp',
-    content: 'Bàn có việc quan trọng cần Giám Sát hỗ trợ gấp!',
-    type: 'urgent_call',
-    isUrgent: true,
-    targetRole: 'Giám Sát',
-    icon: '🚨',
-    btnClass: 'bg-red-600 hover:bg-red-700 text-white font-bold border-red-700 animate-pulse',
-  },
-  {
-    id: 'bill_finished',
-    label: 'Đã hoàn tất bill',
-    content: 'Thu ngân đã in bill và nhận thanh toán hoàn tất',
-    type: 'bill_done',
-    isUrgent: false,
-    targetRole: 'Thu Ngân',
-    icon: '💳',
-    btnClass: 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-300',
-  },
-  {
-    id: 'acknowledged',
-    label: 'Đã tiếp nhận',
-    content: 'Đã nhận thông tin và đang xử lý ngay!',
-    type: 'resolved',
-    isUrgent: false,
-    targetRole: 'Tất cả',
-    icon: '✅',
-    btnClass: 'bg-emerald-600 hover:bg-emerald-700 text-white font-semibold border-emerald-700',
-  },
-];
-
-export const defaultChatMessages: ChatMessage[] = [];
 

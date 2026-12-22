@@ -2,8 +2,8 @@
 
 import { revalidatePath } from 'next/cache';
 import { cookies } from 'next/headers';
-import { getBookings, getRecentBookings, addBooking, updateBookingData, deleteBookingData, updateKitchenStatus, updateFloorStatus, updateBookingStatus, updateReceptionStatus, getReceptionLogs, saveReceptionLogs, getPartyMenuSets, savePartyMenuSets, getStaffCommissions, saveStaffCommissions, getChatMessages, saveChatMessages, getSystemGeminiApiKey, saveSystemGeminiApiKey, getCskhCustomers, saveCskhCustomers, getCskhBills, saveCskhBills } from '@/lib/store';
-import { Booking, BookingStatus, TaskStatus, ReceptionEntry, VisitStatus, ReceptionFeedback, PartyMenuSet, CommissionEntry, AuthUser, ChatMessage, ReceiptScanResult, ReceiptItem, CustomerProfile, CskhBill } from '@/lib/data';
+import { getBookings, getRecentBookings, addBooking, updateBookingData, deleteBookingData, updateKitchenStatus, updateFloorStatus, updateBookingStatus, updateReceptionStatus, getReceptionLogs, saveReceptionLogs, getPartyMenuSets, savePartyMenuSets, getStaffCommissions, saveStaffCommissions, getSystemGeminiApiKey, saveSystemGeminiApiKey, getCskhCustomers, saveCskhCustomers, getCskhBills, saveCskhBills } from '@/lib/store';
+import { Booking, BookingStatus, TaskStatus, ReceptionEntry, VisitStatus, ReceptionFeedback, PartyMenuSet, CommissionEntry, AuthUser, ReceiptScanResult, ReceiptItem, CustomerProfile, CskhBill } from '@/lib/data';
 import { KNOWN_ACCOUNTS, createSignedSessionToken, verifySignedSessionToken } from '@/lib/auth.server';
 import { normalizeRoomName, isSameRoom, getBookingTableCount, DECOR_PACKAGE_NAMES, DECOR_PACKAGE_CAPACITIES, getVietnamNow, getVietnamTodayString, checkDecorConflict, checkRoomBookingConflict } from '@/lib/bookingUtils';
 import { classifyReceiptItem } from '@/lib/receiptParser';
@@ -85,7 +85,7 @@ export async function fetchRecentBookings(daysBack = 7) {
 export async function createNewBooking(data: Omit<Booking, 'id'>) {
   try {
     await verifyCanAddOrReception();
-    const bookings = await getBookings();
+    const bookings = await getRecentBookings(2);
     const decorError = checkDecorConflict(bookings, data.dateTime, data.decorRequest || "", undefined, data.room);
     if (decorError) return { error: decorError };
 
@@ -1085,45 +1085,6 @@ export async function clearAllStaffCommissionsAction() {
   revalidatePath('/cms');
   revalidatePath('/nv');
   return { success: true };
-}
-
-export async function fetchChatMessagesAction(): Promise<ChatMessage[]> {
-  const user = await getAuthUserAction();
-  if (!user) return [];
-  return getChatMessages();
-}
-
-export async function sendChatMessageAction(data: Omit<ChatMessage, 'id' | 'createdAt'>): Promise<{ success: boolean; message?: ChatMessage; error?: string }> {
-  try {
-    const user = await getAuthUserAction();
-    if (!user) {
-      return { success: false, error: 'Vui lòng đăng nhập để gửi tin nhắn!' };
-    }
-    const currentMessages = await getChatMessages();
-    const id = `MSG-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`;
-    const newMsg: ChatMessage = {
-      ...data,
-      id,
-      createdAt: new Date().toISOString(),
-    };
-    const updated = [...currentMessages, newMsg];
-    await saveChatMessages(updated);
-    revalidatePath('/nv/chat');
-    return { success: true, message: newMsg };
-  } catch (err: any) {
-    return { success: false, error: err.message || 'Lỗi gửi tin nhắn' };
-  }
-}
-
-export async function clearChatMessagesAction(): Promise<{ success: boolean; error?: string }> {
-  try {
-    await verifyAuthPermission();
-    await saveChatMessages([]);
-    revalidatePath('/nv/chat');
-    return { success: true };
-  } catch (err: any) {
-    return { success: false, error: err.message || 'Lỗi xóa tin nhắn' };
-  }
 }
 
 export async function forceReloadAllClientsAction(): Promise<{ success: boolean; error?: string }> {

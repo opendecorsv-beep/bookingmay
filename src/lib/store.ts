@@ -1,5 +1,5 @@
 import { unstable_cache, revalidateTag } from 'next/cache';
-import { Booking, BookingStatus, TaskStatus, SeafoodCategory, defaultSeafoodCategories, ReceptionEntry, defaultReceptionLogs, VisitStatus, PartyMenuSet, defaultPartyMenuSets, CommissionEntry, defaultStaffCommissions, ChatMessage, defaultChatMessages, CustomerProfile, CskhBill } from './data';
+import { Booking, BookingStatus, TaskStatus, SeafoodCategory, defaultSeafoodCategories, ReceptionEntry, defaultReceptionLogs, VisitStatus, PartyMenuSet, defaultPartyMenuSets, CommissionEntry, defaultStaffCommissions, CustomerProfile, CskhBill } from './data';
 import { supabase } from './supabase';
 import { isVisitExpired, normalizeRoomName } from './bookingUtils';
 
@@ -33,7 +33,6 @@ let cacheSeafood: { data: { updatedAt: string; categories: SeafoodCategory[] }; 
 let cachePartyMenus: { data: PartyMenuSet[]; time: number } | null = null;
 let cacheReceptionLogs: { data: ReceptionEntry[]; time: number } | null = null;
 let cacheCommissions: { data: CommissionEntry[]; time: number } | null = null;
-let cacheChatMessages: { data: ChatMessage[]; time: number } | null = null;
 let cacheCskhCustomers: { data: CustomerProfile[]; time: number } | null = null;
 let cacheCskhBills: { data: CskhBill[]; time: number } | null = null;
 let globalCskhCustomers: CustomerProfile[] = [];
@@ -60,7 +59,6 @@ async function withTimeout<T>(promiseLike: PromiseLike<T>, timeoutMs: number, fa
   ]);
 }
 
-let globalChatMessages: ChatMessage[] = defaultChatMessages;
 let globalStaffCommissions: CommissionEntry[] = defaultStaffCommissions;
 
 let globalPartyMenuSets: PartyMenuSet[] = defaultPartyMenuSets;
@@ -136,11 +134,17 @@ let globalBookings: Booking[] = [
 ];
 
 const fetchBookingsUncached = async (cutoffIso?: string): Promise<Booking[]> => {
-  try {
+  const PAGE_SIZE = 1000;
+  let allRows: any[] = [];
+  let offset = 0;
+
+  while (true) {
     let query = supabase
       .from('bookings')
       .select('id, customerName, phone, dateTime, guestsCount, room, menu, specialRequest, decorRequest, status, receptionStatus, kitchenStatus, floorStatus')
-      .not('id', 'like', 'CONFIG_%');
+      .not('id', 'like', 'CONFIG_%')
+      .order('dateTime', { ascending: false })
+      .range(offset, offset + PAGE_SIZE - 1);
 
     if (cutoffIso) {
       query = query.gte('dateTime', cutoffIso);
@@ -158,23 +162,25 @@ const fetchBookingsUncached = async (cutoffIso?: string): Promise<Booking[]> => 
       throw new Error(`Supabase bookings fetch failed: ${error?.message || error}`);
     }
 
-    if (!cutoffIso && data.length === 0 && globalBookings.length > 0) {
-      return globalBookings;
-    }
-
-    const formatted = data.map((b: any) => ({
-      ...b,
-      menu: typeof b.menu === 'string' ? JSON.parse(b.menu) : (b.menu || [])
-    })) as Booking[];
-
-    if (!cutoffIso) {
-      cacheBookings = { data: formatted, time: Date.now() };
-      globalBookings = formatted;
-    }
-    return formatted;
-  } catch (err) {
-    throw err;
+    allRows = allRows.concat(data);
+    if (data.length < PAGE_SIZE) break;
+    offset += PAGE_SIZE;
   }
+
+  if (!cutoffIso && allRows.length === 0 && globalBookings.length > 0) {
+    return globalBookings;
+  }
+
+  const formatted = allRows.map((b: any) => ({
+    ...b,
+    menu: typeof b.menu === 'string' ? JSON.parse(b.menu) : (b.menu || [])
+  })) as Booking[];
+
+  if (!cutoffIso) {
+    cacheBookings = { data: formatted, time: Date.now() };
+    globalBookings = formatted;
+  }
+  return formatted;
 };
 
 const getBookingsCached = unstable_cache(
@@ -313,27 +319,34 @@ export async function updateBookingStatus(id: string, status: BookingStatus) {
   await broadcastRealtimeSync('bookings');
 }
 
-export async function getSeafoodInventory(): Promise<{ updatedAt: string; categories: SeafoodCategory[] }> {
-  const now = Date.now();
-  if (cacheSeafood && (now - cacheSeafood.time) < CACHE_TTL_MS) {
-    return cacheSeafood.data;
+const fetchSeafoodInventoryUncached = async (): Promise<{ updatedAt: string; categories: SeafoodCategory[] }> => {
+  const query = supabase.from('bookings').select('menu, dateTime').eq('id', 'CONFIG_SEAFOOD').single();
+  const res = await withTimeout(query, 8000, { data: null as any, error: 'TIMEOUT' as any });
+  const data = res.data;
+  const error = res.error;
+  if (error || !data) {
+    throw new Error(`Supabase seafood fetch failed: ${error?.message || error}`);
   }
+  const parsed = typeof data.menu === 'string' ? JSON.parse(data.menu) : data.menu;
+  if (parsed && parsed.categories) {
+    cacheSeafood = { data: parsed, time: Date.now() };
+    globalSeafoodData = parsed;
+    return parsed;
+  }
+  throw new Error('Invalid CONFIG_SEAFOOD format');
+};
+
+const getSeafoodInventoryCached = unstable_cache(
+  fetchSeafoodInventoryUncached,
+  ['seafood-inventory'],
+  { tags: ['seafood'], revalidate: 300 }
+);
+
+export async function getSeafoodInventory(): Promise<{ updatedAt: string; categories: SeafoodCategory[] }> {
   try {
-    const query = supabase.from('bookings').select('menu, dateTime').eq('id', 'CONFIG_SEAFOOD').single();
-    const res = await withTimeout(query, 4500, { data: null as any, error: 'TIMEOUT' as any });
-    const data = res.data;
-    const error = res.error;
-    if (error || !data) {
-      return cacheSeafood?.data || globalSeafoodData;
-    }
-    const parsed = typeof data.menu === 'string' ? JSON.parse(data.menu) : data.menu;
-    if (parsed && parsed.categories) {
-      cacheSeafood = { data: parsed, time: now };
-      globalSeafoodData = parsed;
-      return parsed;
-    }
-    return cacheSeafood?.data || globalSeafoodData;
+    return await getSeafoodInventoryCached();
   } catch (err) {
+    console.warn("getSeafoodInventory failed, using fallback:", err);
     return cacheSeafood?.data || globalSeafoodData;
   }
 }
@@ -361,29 +374,38 @@ export async function saveSeafoodInventory(inventory: { updatedAt: string; categ
   } catch (err) {
     console.error("Error saving seafood to Supabase:", err);
   }
+  safeRevalidateTag('seafood');
+  await broadcastRealtimeSync('seafood');
 }
 
-export async function getPartyMenuSets(): Promise<PartyMenuSet[]> {
-  const now = Date.now();
-  if (cachePartyMenus && (now - cachePartyMenus.time) < CACHE_TTL_MS) {
-    return cachePartyMenus.data;
+const fetchPartyMenuSetsUncached = async (): Promise<PartyMenuSet[]> => {
+  const query = supabase.from('bookings').select('menu').eq('id', 'CONFIG_PARTY_MENUS').single();
+  const res = await withTimeout(query, 8000, { data: null as any, error: 'TIMEOUT' as any });
+  const data = res.data;
+  const error = res.error;
+  if (error || !data) {
+    throw new Error(`Supabase party menus fetch failed: ${error?.message || error}`);
   }
+  const parsed = typeof data.menu === 'string' ? JSON.parse(data.menu) : data.menu;
+  if (Array.isArray(parsed) && parsed.length > 0) {
+    cachePartyMenus = { data: parsed, time: Date.now() };
+    globalPartyMenuSets = parsed;
+    return parsed;
+  }
+  return globalPartyMenuSets;
+};
+
+const getPartyMenuSetsCached = unstable_cache(
+  fetchPartyMenuSetsUncached,
+  ['party-menus'],
+  { tags: ['party-menus'], revalidate: 300 }
+);
+
+export async function getPartyMenuSets(): Promise<PartyMenuSet[]> {
   try {
-    const query = supabase.from('bookings').select('menu').eq('id', 'CONFIG_PARTY_MENUS').single();
-    const res = await withTimeout(query, 4500, { data: null as any, error: 'TIMEOUT' as any });
-    const data = res.data;
-    const error = res.error;
-    if (error || !data) {
-      return cachePartyMenus?.data || globalPartyMenuSets;
-    }
-    const parsed = typeof data.menu === 'string' ? JSON.parse(data.menu) : data.menu;
-    if (Array.isArray(parsed) && parsed.length > 0) {
-      cachePartyMenus = { data: parsed, time: now };
-      globalPartyMenuSets = parsed;
-      return parsed;
-    }
-    return cachePartyMenus?.data || globalPartyMenuSets;
+    return await getPartyMenuSetsCached();
   } catch (err) {
+    console.warn("getPartyMenuSets failed, using fallback:", err);
     return cachePartyMenus?.data || globalPartyMenuSets;
   }
 }
@@ -411,6 +433,8 @@ export async function savePartyMenuSets(sets: PartyMenuSet[]): Promise<void> {
   } catch (err) {
     console.error("Error saving party menus to Supabase:", err);
   }
+  safeRevalidateTag('party-menus');
+  await broadcastRealtimeSync('party_menus');
 }
 
 function normalizeReceptionList(logs: ReceptionEntry[]): { normalized: ReceptionEntry[]; hasChanges: boolean } {
@@ -498,24 +522,20 @@ export async function saveReceptionLogs(logs: ReceptionEntry[]) {
 }
 
 const fetchStaffCommissionsUncached = async (): Promise<CommissionEntry[]> => {
-  try {
-    const query = supabase.from('bookings').select('menu').eq('id', 'CONFIG_CMS').single();
-    const res = await withTimeout(query, 4500, { data: null as any, error: 'TIMEOUT' as any });
-    const data = res.data;
-    const error = res.error;
-    if (error || !data) {
-      return cacheCommissions?.data || globalStaffCommissions;
-    }
-    const parsed = typeof data.menu === 'string' ? JSON.parse(data.menu) : data.menu;
-    if (Array.isArray(parsed)) {
-      cacheCommissions = { data: parsed, time: Date.now() };
-      globalStaffCommissions = parsed;
-      return parsed;
-    }
-    return cacheCommissions?.data || globalStaffCommissions;
-  } catch {
-    return cacheCommissions?.data || globalStaffCommissions;
+  const query = supabase.from('bookings').select('menu').eq('id', 'CONFIG_CMS').single();
+  const res = await withTimeout(query, 8000, { data: null as any, error: 'TIMEOUT' as any });
+  const data = res.data;
+  const error = res.error;
+  if (error || !data) {
+    throw new Error(`Supabase CMS fetch failed: ${error?.message || error}`);
   }
+  const parsed = typeof data.menu === 'string' ? JSON.parse(data.menu) : data.menu;
+  if (Array.isArray(parsed)) {
+    cacheCommissions = { data: parsed, time: Date.now() };
+    globalStaffCommissions = parsed;
+    return parsed;
+  }
+  throw new Error('Invalid CONFIG_CMS format');
 };
 
 const getStaffCommissionsCached = unstable_cache(
@@ -525,7 +545,12 @@ const getStaffCommissionsCached = unstable_cache(
 );
 
 export async function getStaffCommissions(): Promise<CommissionEntry[]> {
-  return getStaffCommissionsCached();
+  try {
+    return await getStaffCommissionsCached();
+  } catch (err) {
+    console.warn("getStaffCommissions failed, using fallback:", err);
+    return cacheCommissions?.data || globalStaffCommissions;
+  }
 }
 
 export async function saveStaffCommissions(commissions: CommissionEntry[]): Promise<void> {
@@ -561,57 +586,6 @@ export async function saveStaffCommissions(commissions: CommissionEntry[]): Prom
   }
   safeRevalidateTag('cms');
   await broadcastRealtimeSync('cms');
-}
-
-export async function getChatMessages(): Promise<ChatMessage[]> {
-  const now = Date.now();
-  if (cacheChatMessages && (now - cacheChatMessages.time) < 3000) {
-    return cacheChatMessages.data;
-  }
-  try {
-    const query = supabase.from('bookings').select('menu').eq('id', 'CONFIG_CHAT_MESSAGES').single();
-    const res = await withTimeout(query, 4000, { data: null as any, error: 'TIMEOUT' as any });
-    const data = res.data;
-    const error = res.error;
-    if (error || !data) {
-      return cacheChatMessages?.data || globalChatMessages;
-    }
-    const parsed = typeof data.menu === 'string' ? JSON.parse(data.menu) : data.menu;
-    if (Array.isArray(parsed)) {
-      cacheChatMessages = { data: parsed, time: now };
-      globalChatMessages = parsed;
-      return parsed;
-    }
-    return cacheChatMessages?.data || globalChatMessages;
-  } catch (err) {
-    return cacheChatMessages?.data || globalChatMessages;
-  }
-}
-
-export async function saveChatMessages(messages: ChatMessage[]): Promise<void> {
-  cacheChatMessages = null;
-  const capped = messages.slice(-200);
-  globalChatMessages = capped;
-  try {
-    const { error } = await supabase.from('bookings').upsert([{
-      id: 'CONFIG_CHAT_MESSAGES',
-      customerName: 'RESTAURANT_CHAT_MESSAGES',
-      phone: '0000000000',
-      dateTime: new Date().toISOString(),
-      guestsCount: 0,
-      room: 'CONFIG',
-      menu: JSON.stringify(capped),
-      specialRequest: '',
-      decorRequest: '',
-      status: 'cancelled',
-      receptionStatus: 'done',
-      kitchenStatus: 'done',
-      floorStatus: 'done'
-    }]);
-    if (error) console.error("Error saving Chat messages to Supabase:", error);
-  } catch (err) {
-    console.error("Error saving Chat messages to Supabase:", err);
-  }
 }
 
 let globalSystemAiKey: string = '';
@@ -674,24 +648,22 @@ export async function saveSystemGeminiApiKey(key: string): Promise<void> {
 // ---------------------------------------------------------------------------
 
 const fetchCskhCustomersUncached = async (): Promise<CustomerProfile[]> => {
-  try {
-    const query = supabase.from('bookings').select('menu').eq('id', 'CONFIG_CUSTOMERS').single();
-    const res = await withTimeout(query, 4500, { data: null as any, error: 'TIMEOUT' as any });
-    const data = res.data;
-    const error = res.error;
-    if (error || !data) {
-      return cacheCskhCustomers?.data || globalCskhCustomers;
-    }
-    const parsed = typeof data.menu === 'string' ? JSON.parse(data.menu) : data.menu;
-    if (Array.isArray(parsed)) {
-      cacheCskhCustomers = { data: parsed, time: Date.now() };
-      globalCskhCustomers = parsed;
-      return parsed;
-    }
-    return cacheCskhCustomers?.data || globalCskhCustomers;
-  } catch {
-    return cacheCskhCustomers?.data || globalCskhCustomers;
+  const query = supabase.from('bookings').select('menu').eq('id', 'CONFIG_CUSTOMERS').single();
+  const res = await withTimeout(query, 8000, { data: null as any, error: 'TIMEOUT' as any });
+  const data = res.data;
+  const error = res.error;
+  if (error) {
+    if (error.code === 'PGRST116') return [];
+    throw new Error(`Supabase CSKH customers fetch failed: ${error?.message || error}`);
   }
+  if (!data) return [];
+  const parsed = typeof data.menu === 'string' ? JSON.parse(data.menu) : data.menu;
+  if (Array.isArray(parsed)) {
+    cacheCskhCustomers = { data: parsed, time: Date.now() };
+    globalCskhCustomers = parsed;
+    return parsed;
+  }
+  throw new Error('Invalid CONFIG_CUSTOMERS format');
 };
 
 const getCskhCustomersCached = unstable_cache(
@@ -701,7 +673,12 @@ const getCskhCustomersCached = unstable_cache(
 );
 
 export async function getCskhCustomers(): Promise<CustomerProfile[]> {
-  return getCskhCustomersCached();
+  try {
+    return await getCskhCustomersCached();
+  } catch (err) {
+    console.warn("getCskhCustomers failed, using fallback:", err);
+    return cacheCskhCustomers?.data || globalCskhCustomers;
+  }
 }
 
 export async function saveCskhCustomers(customers: CustomerProfile[]): Promise<void> {
@@ -732,24 +709,22 @@ export async function saveCskhCustomers(customers: CustomerProfile[]): Promise<v
 }
 
 const fetchCskhBillsUncached = async (): Promise<CskhBill[]> => {
-  try {
-    const query = supabase.from('bookings').select('menu').eq('id', 'CONFIG_CSKH_BILLS').single();
-    const res = await withTimeout(query, 4500, { data: null as any, error: 'TIMEOUT' as any });
-    const data = res.data;
-    const error = res.error;
-    if (error || !data) {
-      return cacheCskhBills?.data || globalCskhBills;
-    }
-    const parsed = typeof data.menu === 'string' ? JSON.parse(data.menu) : data.menu;
-    if (Array.isArray(parsed)) {
-      cacheCskhBills = { data: parsed, time: Date.now() };
-      globalCskhBills = parsed;
-      return parsed;
-    }
-    return cacheCskhBills?.data || globalCskhBills;
-  } catch {
-    return cacheCskhBills?.data || globalCskhBills;
+  const query = supabase.from('bookings').select('menu').eq('id', 'CONFIG_CSKH_BILLS').single();
+  const res = await withTimeout(query, 8000, { data: null as any, error: 'TIMEOUT' as any });
+  const data = res.data;
+  const error = res.error;
+  if (error) {
+    if (error.code === 'PGRST116') return [];
+    throw new Error(`Supabase CSKH bills fetch failed: ${error?.message || error}`);
   }
+  if (!data) return [];
+  const parsed = typeof data.menu === 'string' ? JSON.parse(data.menu) : data.menu;
+  if (Array.isArray(parsed)) {
+    cacheCskhBills = { data: parsed, time: Date.now() };
+    globalCskhBills = parsed;
+    return parsed;
+  }
+  throw new Error('Invalid CONFIG_CSKH_BILLS format');
 };
 
 const getCskhBillsCached = unstable_cache(
@@ -759,7 +734,12 @@ const getCskhBillsCached = unstable_cache(
 );
 
 export async function getCskhBills(): Promise<CskhBill[]> {
-  return getCskhBillsCached();
+  try {
+    return await getCskhBillsCached();
+  } catch (err) {
+    console.warn("getCskhBills failed, using fallback:", err);
+    return cacheCskhBills?.data || globalCskhBills;
+  }
 }
 
 export async function saveCskhBills(bills: CskhBill[]): Promise<void> {
