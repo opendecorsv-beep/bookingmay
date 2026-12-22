@@ -148,15 +148,14 @@ const fetchBookingsUncached = async (cutoffIso?: string): Promise<Booking[]> => 
 
     const res = await withTimeout(
       query,
-      4500,
+      8000,
       { data: null as any, error: 'TIMEOUT' as any }
     );
     const data = res.data;
     const error = res.error;
 
     if (error || !data) {
-      console.warn("Supabase fetch slow/failed. Falling back to memory/cache.", error);
-      return cacheBookings?.data || globalBookings;
+      throw new Error(`Supabase bookings fetch failed: ${error?.message || error}`);
     }
 
     if (!cutoffIso && data.length === 0 && globalBookings.length > 0) {
@@ -173,8 +172,8 @@ const fetchBookingsUncached = async (cutoffIso?: string): Promise<Booking[]> => 
       globalBookings = formatted;
     }
     return formatted;
-  } catch {
-    return cacheBookings?.data || globalBookings;
+  } catch (err) {
+    throw err;
   }
 };
 
@@ -185,7 +184,12 @@ const getBookingsCached = unstable_cache(
 );
 
 export async function getBookings(): Promise<Booking[]> {
-  return getBookingsCached();
+  try {
+    return await getBookingsCached();
+  } catch (err) {
+    console.warn("getBookings failed, using fallback:", err);
+    return cacheBookings?.data || globalBookings;
+  }
 }
 
 export async function getRecentBookings(daysBack = 7): Promise<Booking[]> {
@@ -199,7 +203,12 @@ export async function getRecentBookings(daysBack = 7): Promise<Booking[]> {
     ['bookings-recent', cutoffDateStr],
     { tags: ['bookings'], revalidate: 300 }
   );
-  return cachedFn();
+  try {
+    return await cachedFn();
+  } catch (err) {
+    console.warn("getRecentBookings failed, using fallback:", err);
+    return cacheBookings?.data || globalBookings;
+  }
 }
 
 export async function addBooking(booking: Omit<Booking, 'id'>) {
@@ -428,26 +437,22 @@ function normalizeReceptionList(logs: ReceptionEntry[]): { normalized: Reception
 }
 
 const fetchReceptionLogsUncached = async (): Promise<ReceptionEntry[]> => {
-  try {
-    const query = supabase.from('bookings').select('menu').eq('id', 'CONFIG_RECEPTION').single();
-    const res = await withTimeout(query, 4500, { data: null as any, error: 'TIMEOUT' as any });
-    const data = res.data;
-    const error = res.error;
-    if (error || !data) {
-      return cacheReceptionLogs?.data || normalizeReceptionList(globalReceptionLogs).normalized;
-    }
-    const parsed = typeof data.menu === 'string' ? JSON.parse(data.menu) : data.menu;
-    if (Array.isArray(parsed)) {
-      const filtered = parsed.filter((item: any) => !item.id?.startsWith('REC-20261014-00') && !item.id?.startsWith('REC-20261013-00'));
-      const { normalized } = normalizeReceptionList(filtered);
-      cacheReceptionLogs = { data: normalized, time: Date.now() };
-      globalReceptionLogs = normalized;
-      return normalized;
-    }
-    return cacheReceptionLogs?.data || normalizeReceptionList(globalReceptionLogs).normalized;
-  } catch {
-    return cacheReceptionLogs?.data || normalizeReceptionList(globalReceptionLogs).normalized;
+  const query = supabase.from('bookings').select('menu').eq('id', 'CONFIG_RECEPTION').single();
+  const res = await withTimeout(query, 8000, { data: null as any, error: 'TIMEOUT' as any });
+  const data = res.data;
+  const error = res.error;
+  if (error || !data) {
+    throw new Error(`Supabase reception fetch failed: ${error?.message || error}`);
   }
+  const parsed = typeof data.menu === 'string' ? JSON.parse(data.menu) : data.menu;
+  if (Array.isArray(parsed)) {
+    const filtered = parsed.filter((item: any) => !item.id?.startsWith('REC-20261014-00') && !item.id?.startsWith('REC-20261013-00'));
+    const { normalized } = normalizeReceptionList(filtered);
+    cacheReceptionLogs = { data: normalized, time: Date.now() };
+    globalReceptionLogs = normalized;
+    return normalized;
+  }
+  throw new Error('Invalid CONFIG_RECEPTION format');
 };
 
 const getReceptionLogsCached = unstable_cache(
@@ -457,7 +462,12 @@ const getReceptionLogsCached = unstable_cache(
 );
 
 export async function getReceptionLogs(): Promise<ReceptionEntry[]> {
-  return getReceptionLogsCached();
+  try {
+    return await getReceptionLogsCached();
+  } catch (err) {
+    console.warn("getReceptionLogs failed, using fallback:", err);
+    return cacheReceptionLogs?.data || normalizeReceptionList(globalReceptionLogs).normalized;
+  }
 }
 
 export async function saveReceptionLogs(logs: ReceptionEntry[]) {
