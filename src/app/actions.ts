@@ -2,8 +2,8 @@
 
 import { revalidatePath } from 'next/cache';
 import { cookies } from 'next/headers';
-import { getBookings, addBooking, updateBookingData, deleteBookingData, updateKitchenStatus, updateFloorStatus, updateBookingStatus, updateReceptionStatus, getReceptionLogs, saveReceptionLogs, getPartyMenuSets, savePartyMenuSets, getStaffCommissions, saveStaffCommissions, getChatMessages, saveChatMessages, getSystemGeminiApiKey, saveSystemGeminiApiKey } from '@/lib/store';
-import { Booking, BookingStatus, TaskStatus, ReceptionEntry, VisitStatus, ReceptionFeedback, PartyMenuSet, CommissionEntry, AuthUser, ChatMessage, ReceiptScanResult, ReceiptItem } from '@/lib/data';
+import { getBookings, addBooking, updateBookingData, deleteBookingData, updateKitchenStatus, updateFloorStatus, updateBookingStatus, updateReceptionStatus, getReceptionLogs, saveReceptionLogs, getPartyMenuSets, savePartyMenuSets, getStaffCommissions, saveStaffCommissions, getChatMessages, saveChatMessages, getSystemGeminiApiKey, saveSystemGeminiApiKey, getCskhCustomers, saveCskhCustomers, getCskhBills, saveCskhBills } from '@/lib/store';
+import { Booking, BookingStatus, TaskStatus, ReceptionEntry, VisitStatus, ReceptionFeedback, PartyMenuSet, CommissionEntry, AuthUser, ChatMessage, ReceiptScanResult, ReceiptItem, CustomerProfile, CskhBill } from '@/lib/data';
 import { KNOWN_ACCOUNTS, createSignedSessionToken, verifySignedSessionToken } from '@/lib/auth.server';
 import { normalizeRoomName, isSameRoom, getBookingTableCount, DECOR_PACKAGE_NAMES, DECOR_PACKAGE_CAPACITIES, getVietnamNow, getVietnamTodayString, checkDecorConflict, checkRoomBookingConflict } from '@/lib/bookingUtils';
 import { classifyReceiptItem } from '@/lib/receiptParser';
@@ -851,10 +851,10 @@ export async function parseReceiptWithGeminiAction(params: {
 }): Promise<{ success: boolean; result?: ReceiptScanResult; error?: string }> {
   try {
     const user = await getAuthUserAction();
-    if (!user || (user.role !== 'admin' && user.role !== 'supervisor' && user.role !== 'sale')) {
+    if (!user || !['admin', 'supervisor', 'sale', 'receptionist'].includes(user.role)) {
       return {
         success: false,
-        error: 'Vui lòng đăng nhập tài khoản Quản Lý, Giám Sát hoặc Sale để sử dụng AI quét hóa đơn!'
+        error: 'Vui lòng đăng nhập tài khoản nhân sự để sử dụng AI quét hóa đơn!'
       };
     }
     const { base64Image, userApiKey } = params;
@@ -898,8 +898,14 @@ Quy tắc bóc tách và phân loại:
 Trả về ĐÚNG JSON nguyên bản, ngắn gọn, súc tích để xử lý siêu tốc (không dùng markdown code block, không giải thích ngoài JSON):
 {
   "restaurantName": "Nhà hàng Mây",
-  "tableName": "VIP 102",
-  "date": "2026-10-22",
+  "billCode": "#L3VXY",
+  "tableName": "MÂY 101 - TẦNG 1",
+  "date": "2026-12-21",
+  "timeIn": "17:25",
+  "timeOut": "20:53",
+  "guestsCount": 10,
+  "discountAmount": 550000,
+  "totalAmount": 10656000,
   "items": [
     {
       "name": "Tên món",
@@ -912,8 +918,8 @@ Trả về ĐÚNG JSON nguyên bản, ngắn gọn, súc tích để xử lý si
 }
 `;
 
-    // Sử dụng model Gemini 3.5 Flash & 3.5 Flash Lite với dung lượng output 8,192 tokens cho hóa đơn dài 30-50+ món
-    const candidateModels = ['gemini-3.5-flash', 'gemini-3.5-flash-lite'];
+    // Sử dụng model Flash để tiết kiệm quota & tốc độ cao
+    const candidateModels = ['gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.5-flash-lite'];
     let res: Response | null = null;
     let lastError = '';
 
@@ -999,8 +1005,10 @@ Trả về ĐÚNG JSON nguyên bản, ngắn gọn, súc tích để xử lý si
       const ruleClass = classifyReceiptItem(it.name || '');
       // If rule engine says it's excluded (e.g. bia, wine, decor, vat), force exclude
       const isFood = ruleClass.isFood ? Boolean(it.isFood ?? true) : false;
-      const unitPrice = Number(it.unitPrice) || Number(it.totalPrice) || 0;
-      const totalPrice = Number(it.totalPrice) || (unitPrice * (Number(it.quantity) || 1));
+      const unitPrice = Number(it.unitPrice ?? it.totalPrice ?? 0);
+      const totalPrice = it.totalPrice !== undefined && it.totalPrice !== null
+        ? Number(it.totalPrice)
+        : (unitPrice * (Number(it.quantity) || 1));
 
       return {
         id: `AI-ITEM-${idx + 1}`,
@@ -1023,10 +1031,15 @@ Trả về ĐÚNG JSON nguyên bản, ngắn gọn, súc tích để xử lý si
 
     const result: ReceiptScanResult = {
       restaurantName: parsed.restaurantName || 'Nhà hàng Mây',
+      billCode: parsed.billCode || '',
       tableName: parsed.tableName || '',
       date: parsed.date || '',
+      timeIn: parsed.timeIn || '',
+      timeOut: parsed.timeOut || '',
+      guestsCount: Number(parsed.guestsCount) || undefined,
+      discountAmount: Number(parsed.discountAmount) || 0,
       items,
-      totalReceipt: totalFood + totalExcluded,
+      totalReceipt: Number(parsed.totalAmount) || (totalFood + totalExcluded),
       totalFood,
       totalExcluded,
       imageUrl: undefined
@@ -1120,6 +1133,129 @@ export async function forceReloadAllClientsAction(): Promise<{ success: boolean;
     return { success: true };
   } catch (err: any) {
     return { success: false, error: err.message || 'Lỗi gửi lệnh làm mới' };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// CSKH ACTIONS (CHĂM SÓC KHÁCH HÀNG & LƯU HÓA ĐƠN CHỮ)
+// ---------------------------------------------------------------------------
+
+function normalizeVnPhone(raw: string): string {
+  let s = String(raw || '').replace(/\D/g, '');
+  if (s.length === 9 && !s.startsWith('0')) s = '0' + s;
+  if (s.startsWith('84') && s.length >= 11) s = '0' + s.slice(2);
+  return s;
+}
+
+export async function upsertCskhCustomerAction(profile: {
+  phone: string;
+  name: string;
+  isVIP?: boolean;
+  source?: string;
+  note?: string;
+}): Promise<{ success: boolean; customer?: CustomerProfile; error?: string }> {
+  try {
+    const user = await getAuthUserAction();
+    if (!user) return { success: false, error: 'Vui lòng đăng nhập!' };
+
+    const cleanPhone = normalizeVnPhone(profile.phone);
+    if (cleanPhone.length < 9) {
+      return { success: false, error: 'Số điện thoại không hợp lệ (cần ít nhất 9 số).' };
+    }
+
+    const list = await getCskhCustomers();
+    const idx = list.findIndex((c) => normalizeVnPhone(c.phone) === cleanPhone);
+    const nowIso = new Date().toISOString();
+
+    let saved: CustomerProfile;
+    if (idx >= 0) {
+      saved = {
+        ...list[idx],
+        phone: cleanPhone,
+        name: (profile.name || list[idx].name).trim(),
+        isVIP: profile.isVIP !== undefined ? profile.isVIP : list[idx].isVIP,
+        source: profile.source !== undefined ? profile.source : list[idx].source,
+        note: profile.note !== undefined ? profile.note : list[idx].note,
+        updatedAt: nowIso,
+      };
+      list[idx] = saved;
+    } else {
+      saved = {
+        phone: cleanPhone,
+        name: (profile.name || 'Khách hàng').trim(),
+        isVIP: Boolean(profile.isVIP),
+        source: profile.source || '',
+        note: profile.note || '',
+        updatedAt: nowIso,
+      };
+      list.unshift(saved);
+    }
+
+    await saveCskhCustomers(list);
+    revalidatePath('/cskh');
+    return { success: true, customer: saved };
+  } catch (err: any) {
+    return { success: false, error: err.message || 'Lỗi lưu thông tin khách hàng' };
+  }
+}
+
+export async function addCskhBillAction(billInput: Omit<CskhBill, 'id' | 'createdAt'>): Promise<{ success: boolean; bill?: CskhBill; error?: string }> {
+  try {
+    const user = await getAuthUserAction();
+    if (!user) return { success: false, error: 'Vui lòng đăng nhập!' };
+
+    const cleanPhone = normalizeVnPhone(billInput.phone);
+    const cleanName = (billInput.customerName || 'Khách hàng').trim();
+    if (!cleanPhone && !cleanName) {
+      return { success: false, error: 'Vui lòng nhập Tên hoặc Số điện thoại khách hàng.' };
+    }
+
+    const newBill: CskhBill = {
+      ...billInput,
+      id: `BILL-${(billInput.date || getVietnamTodayString()).replace(/-/g, '')}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`,
+      phone: cleanPhone || billInput.phone || '',
+      customerName: cleanName,
+      createdAt: new Date().toISOString(),
+    };
+
+    const bills = await getCskhBills();
+    bills.unshift(newBill);
+    await saveCskhBills(bills);
+
+    // Tự động cập nhật vào danh bạ KH nếu có SĐT hợp lệ mà chưa tồn tại
+    if (cleanPhone.length >= 9) {
+      const customers = await getCskhCustomers();
+      const exists = customers.some((c) => normalizeVnPhone(c.phone) === cleanPhone);
+      if (!exists) {
+        customers.unshift({
+          phone: cleanPhone,
+          name: cleanName,
+          updatedAt: new Date().toISOString(),
+        });
+        await saveCskhCustomers(customers);
+      }
+    }
+
+    revalidatePath('/cskh');
+    return { success: true, bill: newBill };
+  } catch (err: any) {
+    return { success: false, error: err.message || 'Lỗi lưu hóa đơn' };
+  }
+}
+
+export async function deleteCskhBillAction(billId: string): Promise<{ success: boolean; error?: string }> {
+  try {
+    const user = await getAuthUserAction();
+    if (!user || (user.role !== 'admin' && user.role !== 'supervisor')) {
+      return { success: false, error: 'Chỉ Quản Lý hoặc Giám Sát mới có quyền xóa hóa đơn!' };
+    }
+    const bills = await getCskhBills();
+    const filtered = bills.filter((b) => b.id !== billId);
+    await saveCskhBills(filtered);
+    revalidatePath('/cskh');
+    return { success: true };
+  } catch (err: any) {
+    return { success: false, error: err.message || 'Lỗi xóa hóa đơn' };
   }
 }
 

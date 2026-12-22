@@ -1,4 +1,4 @@
-import { Booking, BookingStatus, TaskStatus, SeafoodCategory, defaultSeafoodCategories, ReceptionEntry, defaultReceptionLogs, VisitStatus, PartyMenuSet, defaultPartyMenuSets, CommissionEntry, defaultStaffCommissions, ChatMessage, defaultChatMessages } from './data';
+import { Booking, BookingStatus, TaskStatus, SeafoodCategory, defaultSeafoodCategories, ReceptionEntry, defaultReceptionLogs, VisitStatus, PartyMenuSet, defaultPartyMenuSets, CommissionEntry, defaultStaffCommissions, ChatMessage, defaultChatMessages, CustomerProfile, CskhBill } from './data';
 import { supabase } from './supabase';
 import { isVisitExpired, normalizeRoomName } from './bookingUtils';
 
@@ -11,6 +11,10 @@ let cachePartyMenus: { data: PartyMenuSet[]; time: number } | null = null;
 let cacheReceptionLogs: { data: ReceptionEntry[]; time: number } | null = null;
 let cacheCommissions: { data: CommissionEntry[]; time: number } | null = null;
 let cacheChatMessages: { data: ChatMessage[]; time: number } | null = null;
+let cacheCskhCustomers: { data: CustomerProfile[]; time: number } | null = null;
+let cacheCskhBills: { data: CskhBill[]; time: number } | null = null;
+let globalCskhCustomers: CustomerProfile[] = [];
+let globalCskhBills: CskhBill[] = [];
 
 // Timeout wrapper to prevent hanging when Supabase IOPS are throttled
 async function withTimeout<T>(promiseLike: PromiseLike<T>, timeoutMs: number, fallbackValue: any): Promise<T> {
@@ -578,6 +582,110 @@ export async function saveSystemGeminiApiKey(key: string): Promise<void> {
     if (error) console.error("Error saving Gemini API key to Supabase:", error);
   } catch (err) {
     console.error("Error saving Gemini API key to Supabase:", err);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// CSKH: DANH BẠ KHÁCH HÀNG (CONFIG_CUSTOMERS) & HÓA ĐƠN CHỮ (CONFIG_CSKH_BILLS)
+// ---------------------------------------------------------------------------
+
+export async function getCskhCustomers(): Promise<CustomerProfile[]> {
+  const now = Date.now();
+  if (cacheCskhCustomers && (now - cacheCskhCustomers.time) < CACHE_TTL_MS) {
+    return cacheCskhCustomers.data;
+  }
+  try {
+    const query = supabase.from('bookings').select('menu').eq('id', 'CONFIG_CUSTOMERS').single();
+    const res = await withTimeout(query, 4500, { data: null as any, error: 'TIMEOUT' as any });
+    const data = res.data;
+    const error = res.error;
+    if (error || !data) {
+      return cacheCskhCustomers?.data || globalCskhCustomers;
+    }
+    const parsed = typeof data.menu === 'string' ? JSON.parse(data.menu) : data.menu;
+    if (Array.isArray(parsed)) {
+      cacheCskhCustomers = { data: parsed, time: now };
+      globalCskhCustomers = parsed;
+      return parsed;
+    }
+    return cacheCskhCustomers?.data || globalCskhCustomers;
+  } catch {
+    return cacheCskhCustomers?.data || globalCskhCustomers;
+  }
+}
+
+export async function saveCskhCustomers(customers: CustomerProfile[]): Promise<void> {
+  cacheCskhCustomers = { data: customers, time: Date.now() };
+  globalCskhCustomers = customers;
+  try {
+    const { error } = await supabase.from('bookings').upsert([{
+      id: 'CONFIG_CUSTOMERS',
+      customerName: 'CSKH_CUSTOMERS',
+      phone: '0000000000',
+      dateTime: new Date().toISOString(),
+      guestsCount: 0,
+      room: 'CONFIG',
+      menu: JSON.stringify(customers),
+      specialRequest: '',
+      decorRequest: '',
+      status: 'cancelled',
+      receptionStatus: 'done',
+      kitchenStatus: 'done',
+      floorStatus: 'done'
+    }]);
+    if (error) console.error("Error saving CSKH customers to Supabase:", error);
+  } catch (err) {
+    console.error("Error saving CSKH customers to Supabase:", err);
+  }
+}
+
+export async function getCskhBills(): Promise<CskhBill[]> {
+  const now = Date.now();
+  if (cacheCskhBills && (now - cacheCskhBills.time) < CACHE_TTL_MS) {
+    return cacheCskhBills.data;
+  }
+  try {
+    const query = supabase.from('bookings').select('menu').eq('id', 'CONFIG_CSKH_BILLS').single();
+    const res = await withTimeout(query, 4500, { data: null as any, error: 'TIMEOUT' as any });
+    const data = res.data;
+    const error = res.error;
+    if (error || !data) {
+      return cacheCskhBills?.data || globalCskhBills;
+    }
+    const parsed = typeof data.menu === 'string' ? JSON.parse(data.menu) : data.menu;
+    if (Array.isArray(parsed)) {
+      cacheCskhBills = { data: parsed, time: now };
+      globalCskhBills = parsed;
+      return parsed;
+    }
+    return cacheCskhBills?.data || globalCskhBills;
+  } catch {
+    return cacheCskhBills?.data || globalCskhBills;
+  }
+}
+
+export async function saveCskhBills(bills: CskhBill[]): Promise<void> {
+  cacheCskhBills = { data: bills, time: Date.now() };
+  globalCskhBills = bills;
+  try {
+    const { error } = await supabase.from('bookings').upsert([{
+      id: 'CONFIG_CSKH_BILLS',
+      customerName: 'CSKH_BILLS',
+      phone: '0000000000',
+      dateTime: new Date().toISOString(),
+      guestsCount: 0,
+      room: 'CONFIG',
+      menu: JSON.stringify(bills),
+      specialRequest: '',
+      decorRequest: '',
+      status: 'cancelled',
+      receptionStatus: 'done',
+      kitchenStatus: 'done',
+      floorStatus: 'done'
+    }]);
+    if (error) console.error("Error saving CSKH bills to Supabase:", error);
+  } catch (err) {
+    console.error("Error saving CSKH bills to Supabase:", err);
   }
 }
 

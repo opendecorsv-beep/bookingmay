@@ -235,8 +235,13 @@ export interface ReceiptItem {
 
 export interface ReceiptScanResult {
   restaurantName?: string;
+  billCode?: string;
   tableName?: string;
   date?: string;
+  timeIn?: string;
+  timeOut?: string;
+  guestsCount?: number;
+  discountAmount?: number;
   items: ReceiptItem[];
   totalReceipt: number;
   totalFood: number;
@@ -350,44 +355,58 @@ export interface AuthUser {
 }
 
 // ---------------------------------------------------------------------------
-// REALTIME CHAT STATION & MESSAGE TYPES (CHO PHÒNG VIP, THU NGÂN, BẾP, GIÁM SÁT)
+// CSKH (CHĂM SÓC KHÁCH HÀNG & HÓA ĐƠN CHỮ - KHÔNG LƯU ẢNH)
 // ---------------------------------------------------------------------------
 
-export type ChatStationId = 
-  | 'thu_ngan'
-  | 'giam_sat'
-  | 'bep'
-  | 'bar'
-  | 'le_tan'
-  | 'vip_101'
-  | 'vip_102'
-  | 'vip_103'
-  | 'vip_104'
-  | 'vip_105'
-  | 'vip_106'
-  | 'vip_201'
-  | 'vip_202'
-  | 'vip_203'
-  | 'vip_204'
-  | 'vip_205'
-  | 'vip_301'
-  | 'vip_302'
-  | 'vip_303'
-  | 'vip_304'
-  | 'sanh';
+export interface CustomerExcelVisit {
+  d: string; // YYYY-MM-DD
+  g?: number; // guestsCount
+  r?: string; // room/space
+  occ?: string; // occasion
+  src?: string; // channel
+  note?: string; // short note
+}
 
+export interface CustomerProfile {
+  phone: string; // Normalized phone e.g. 0977815829 (key)
+  name: string;
+  isVIP?: boolean;
+  source?: string;
+  note?: string;
+  excelVisits?: CustomerExcelVisit[];
+  updatedAt?: string;
+}
+
+export interface CskhBillItem {
+  n: string; // Tên món
+  q: number; // Số lượng
+  p: number; // Đơn giá
+  t: number; // Thành tiền
+  f?: boolean; // isFood
+}
+
+export interface CskhBill {
+  id: string; // e.g. BILL-20261221-XXXX
+  billCode?: string; // e.g. #L3VXY
+  phone: string; // Normalized phone
+  customerName: string;
+  bookingId?: string;
+  tableName?: string;
+  date: string; // YYYY-MM-DD
+  timeIn?: string;
+  timeOut?: string;
+  guestsCount?: number;
+  items: CskhBillItem[];
+  discountAmount?: number;
+  totalAmount: number;
+  note?: string;
+  createdAt: string;
+}
+
+// Legacy Chat types kept minimal only if needed; Chat VIP module is replaced by CSKH.
+export type ChatStationId = string;
 export type ChatChannel = 'general' | 'cashier' | 'kitchen' | 'supervisor' | 'vip';
-
-export type ChatMessageType = 
-  | 'text' 
-  | 'bill_request' 
-  | 'rush_dish' 
-  | 'drink_ice' 
-  | 'supplies' 
-  | 'urgent_call' 
-  | 'bill_done' 
-  | 'resolved';
-
+export type ChatMessageType = string;
 export interface ChatMessage {
   id: string;
   senderStation: ChatStationId;

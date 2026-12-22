@@ -1,15 +1,5 @@
-import { fetchChatMessagesAction, getAuthUserAction } from "@/app/actions";
-import ChatClient from "./ChatClient";
+import { redirect } from 'next/navigation';
 
-export const dynamic = 'force-dynamic';
-
-export default async function NvChatPage() {
-  const user = await getAuthUserAction();
-  if (!user) {
-    return null;
-  }
-
-  const messages = await fetchChatMessagesAction();
-
-  return <ChatClient initialMessages={messages} initialUser={user} />;
+export default function LegacyChatRedirectPage() {
+  redirect('/cskh');
 }

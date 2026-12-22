@@ -107,8 +107,16 @@ export default function AutoRefresh({ interval = 120000 }: { interval?: number }
           const rowId = (newRow?.id || oldRow?.id || '') as string;
           const currentPath = pathnameRef.current || '/';
 
-          // A. Chat messages đã có kênh realtime riêng biệt -> Bỏ qua
+          // A. Chat / AI config -> Bỏ qua
           if (rowId === 'CONFIG_CHAT_MESSAGES' || rowId === 'CONFIG_AI') return;
+
+          // A2. CSKH -> Chỉ tải lại khi đang ở trang /cskh
+          if (rowId === 'CONFIG_CUSTOMERS' || rowId === 'CONFIG_CSKH_BILLS') {
+            if (currentPath.startsWith('/cskh')) {
+              triggerRefresh();
+            }
+            return;
+          }
 
           // B. Nhật ký Lễ tân -> Chỉ tải lại khi đang ở trang Lễ Tân (/) hoặc Sơ đồ bàn (/floor-plan)
           if (rowId === 'CONFIG_RECEPTION') {

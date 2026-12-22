@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import NavbarAuth from '@/components/NavbarAuth';
-import { Sparkles, BarChart3, MessageSquare, BellRing } from 'lucide-react';
+import { Sparkles, BarChart3, HeartHandshake, BellRing } from 'lucide-react';
 
 export default function AppNavbar() {
   const pathname = usePathname();
@@ -20,7 +20,7 @@ export default function AppNavbar() {
     { href: '/party-menu', label: 'Menu Tiệc' },
     { href: '/dashboard', label: 'Dashboard', icon: BarChart3 },
     { href: '/cms', label: 'CMS Thưởng', highlight: true, icon: Sparkles },
-    { href: '/nv/chat', label: 'Chat VIP', icon: MessageSquare },
+    { href: '/cskh', label: 'CSKH', icon: HeartHandshake },
     { href: '/archive', label: 'Lưu Trữ' },
   ];
 
@@ -43,8 +43,8 @@ export default function AppNavbar() {
     // 4. Sale Mây: Xem tất cả các module NGOẠI TRỪ Dashboard báo cáo
     navLinks = allNavLinks.filter((link) => link.href !== '/dashboard');
   } else if (user?.role === 'staff') {
-    // 5. Nhân viên: Chỉ truy cập duy nhất module Chat VIP
-    navLinks = allNavLinks.filter((link) => link.href === '/nv/chat');
+    // 5. Nhân viên: Truy cập module CSKH
+    navLinks = allNavLinks.filter((link) => link.href === '/cskh');
   }
 
   return (

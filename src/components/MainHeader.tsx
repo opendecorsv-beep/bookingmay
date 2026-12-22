@@ -46,7 +46,7 @@ export default function MainHeader() {
               <div className="font-bold text-slate-800 text-sm sm:text-base">Mây Restaurant</div>
               <div className="text-[10px] text-indigo-700 font-semibold bg-indigo-50 px-1.5 py-0.5 rounded border border-indigo-200/60 inline-flex items-center gap-1">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                Cổng Nhân Viên - Chat VIP
+                Cổng Nhân Viên - CSKH
               </div>
             </div>
           </div>

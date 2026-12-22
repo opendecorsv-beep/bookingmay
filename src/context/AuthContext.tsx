@@ -105,9 +105,9 @@ export function AuthProvider({
       } else if (res?.user) {
         setUser(res.user);
         setIsModalOpen(false);
-        // If staff logs in, direct to /nv/chat
+        // If staff logs in, direct to /cskh
         if (res.user.role === 'staff') {
-          window.location.href = '/nv/chat';
+          window.location.href = '/cskh';
         } else if (res.user.role === 'sale') {
           if (window.location.pathname.startsWith('/dashboard')) {
             window.location.href = '/';
