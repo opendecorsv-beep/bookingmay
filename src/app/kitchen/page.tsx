@@ -5,7 +5,7 @@ import { Clock, ChefHat, CheckSquare, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 import { redirect } from "next/navigation";
-import { setKitchenStatus, fetchBookings, getAuthUserAction } from "@/app/actions";
+import { setKitchenStatus, fetchRecentBookings, getAuthUserAction } from "@/app/actions";
 
 import { isBookingArchived, getVietnamNow, parseSpecialRequest } from "@/lib/bookingUtils";
 
@@ -20,7 +20,7 @@ export default async function KitchenPage() {
     redirect('/nv/chat');
   }
 
-  const allBookings = await fetchBookings();
+  const allBookings = await fetchRecentBookings(7);
   const now = getVietnamNow();
   const pendingBookings = allBookings
     .filter(b => !isBookingArchived(b, now))

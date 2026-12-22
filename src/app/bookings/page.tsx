@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { fetchBookings, getAuthUserAction } from "@/app/actions";
+import { fetchRecentBookings, getAuthUserAction } from "@/app/actions";
 import { format } from "date-fns";
 import { Users, CalendarDays, ClipboardList, PenLine, Archive, CheckCircle2, MapPin, AlertCircle, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -24,7 +24,7 @@ export default async function BookingsPage() {
     redirect('/nv/chat');
   }
 
-  const bookings = await fetchBookings();
+  const bookings = await fetchRecentBookings(7);
   const now = getVietnamNow();
   const activeBookings = bookings.filter(b => !isBookingArchived(b, now));
   const archivedCount = bookings.filter(b => isBookingArchived(b, now)).length;

@@ -26,25 +26,26 @@ export default function AppNavbar() {
 
   let navLinks: typeof allNavLinks = [];
 
+  const canViewCskh = user?.id === 'maybmt' || user?.id === 'salemay';
+
   if (user?.role === 'admin') {
-    // 1. Admin: Xem full toàn bộ 10 module, full tính năng
+    // 1. Admin: Xem full toàn bộ module
     navLinks = allNavLinks;
   } else if (user?.role === 'supervisor') {
-    // 2. Giám sát: Không xem được Dashboard báo cáo, Lịch sử lưu trữ tiệc
+    // 2. Giám sát: Không xem được Dashboard báo cáo, Lịch sử lưu trữ tiệc, CSKH
     navLinks = allNavLinks.filter(
-      (link) => link.href !== '/dashboard' && link.href !== '/archive'
+      (link) => link.href !== '/dashboard' && link.href !== '/archive' && link.href !== '/cskh'
     );
   } else if (user?.role === 'receptionist') {
-    // 3. Lễ tân: Không xem được Dashboard báo cáo, Lịch sử lưu trữ tiệc, CMS thưởng và đối soát
+    // 3. Lễ tân: Không xem được Dashboard, Lưu trữ, CMS, CSKH
     navLinks = allNavLinks.filter(
-      (link) => link.href !== '/dashboard' && link.href !== '/archive' && link.href !== '/cms'
+      (link) => link.href !== '/dashboard' && link.href !== '/archive' && link.href !== '/cms' && link.href !== '/cskh'
     );
   } else if (user?.role === 'sale') {
-    // 4. Sale Mây: Xem tất cả các module NGOẠI TRỪ Dashboard báo cáo
-    navLinks = allNavLinks.filter((link) => link.href !== '/dashboard');
+    // 4. Sale Mây: Xem tất cả các module NGOẠI TRỪ Dashboard báo cáo (và chỉ salemay mới thấy CSKH)
+    navLinks = allNavLinks.filter((link) => link.href !== '/dashboard' && (link.href !== '/cskh' || canViewCskh));
   } else if (user?.role === 'staff') {
-    // 5. Nhân viên: Truy cập module CSKH
-    navLinks = allNavLinks.filter((link) => link.href === '/cskh');
+    navLinks = [];
   }
 
   return (

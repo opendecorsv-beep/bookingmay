@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { cookies } from 'next/headers';
-import { getBookings, addBooking, updateBookingData, deleteBookingData, updateKitchenStatus, updateFloorStatus, updateBookingStatus, updateReceptionStatus, getReceptionLogs, saveReceptionLogs, getPartyMenuSets, savePartyMenuSets, getStaffCommissions, saveStaffCommissions, getChatMessages, saveChatMessages, getSystemGeminiApiKey, saveSystemGeminiApiKey, getCskhCustomers, saveCskhCustomers, getCskhBills, saveCskhBills } from '@/lib/store';
+import { getBookings, getRecentBookings, addBooking, updateBookingData, deleteBookingData, updateKitchenStatus, updateFloorStatus, updateBookingStatus, updateReceptionStatus, getReceptionLogs, saveReceptionLogs, getPartyMenuSets, savePartyMenuSets, getStaffCommissions, saveStaffCommissions, getChatMessages, saveChatMessages, getSystemGeminiApiKey, saveSystemGeminiApiKey, getCskhCustomers, saveCskhCustomers, getCskhBills, saveCskhBills } from '@/lib/store';
 import { Booking, BookingStatus, TaskStatus, ReceptionEntry, VisitStatus, ReceptionFeedback, PartyMenuSet, CommissionEntry, AuthUser, ChatMessage, ReceiptScanResult, ReceiptItem, CustomerProfile, CskhBill } from '@/lib/data';
 import { KNOWN_ACCOUNTS, createSignedSessionToken, verifySignedSessionToken } from '@/lib/auth.server';
 import { normalizeRoomName, isSameRoom, getBookingTableCount, DECOR_PACKAGE_NAMES, DECOR_PACKAGE_CAPACITIES, getVietnamNow, getVietnamTodayString, checkDecorConflict, checkRoomBookingConflict } from '@/lib/bookingUtils';
@@ -74,6 +74,12 @@ export async function fetchBookings() {
   const user = await getAuthUserAction();
   if (!user || user.role === 'staff') return [];
   return getBookings();
+}
+
+export async function fetchRecentBookings(daysBack = 7) {
+  const user = await getAuthUserAction();
+  if (!user || user.role === 'staff') return [];
+  return getRecentBookings(daysBack);
 }
 
 export async function createNewBooking(data: Omit<Booking, 'id'>) {
@@ -1156,7 +1162,9 @@ export async function upsertCskhCustomerAction(profile: {
 }): Promise<{ success: boolean; customer?: CustomerProfile; error?: string }> {
   try {
     const user = await getAuthUserAction();
-    if (!user) return { success: false, error: 'Vui lòng đăng nhập!' };
+    if (!user || (user.id !== 'maybmt' && user.id !== 'salemay')) {
+      return { success: false, error: 'Chỉ tài khoản maybmt (Admin) và salemay mới có quyền truy cập CSKH!' };
+    }
 
     const cleanPhone = normalizeVnPhone(profile.phone);
     if (cleanPhone.length < 9) {
@@ -1202,7 +1210,9 @@ export async function upsertCskhCustomerAction(profile: {
 export async function addCskhBillAction(billInput: Omit<CskhBill, 'id' | 'createdAt'>): Promise<{ success: boolean; bill?: CskhBill; error?: string }> {
   try {
     const user = await getAuthUserAction();
-    if (!user) return { success: false, error: 'Vui lòng đăng nhập!' };
+    if (!user || (user.id !== 'maybmt' && user.id !== 'salemay')) {
+      return { success: false, error: 'Chỉ tài khoản maybmt (Admin) và salemay mới có quyền truy cập CSKH!' };
+    }
 
     const cleanPhone = normalizeVnPhone(billInput.phone);
     const cleanName = (billInput.customerName || 'Khách hàng').trim();
@@ -1246,8 +1256,8 @@ export async function addCskhBillAction(billInput: Omit<CskhBill, 'id' | 'create
 export async function deleteCskhBillAction(billId: string): Promise<{ success: boolean; error?: string }> {
   try {
     const user = await getAuthUserAction();
-    if (!user || (user.role !== 'admin' && user.role !== 'supervisor')) {
-      return { success: false, error: 'Chỉ Quản Lý hoặc Giám Sát mới có quyền xóa hóa đơn!' };
+    if (!user || (user.id !== 'maybmt' && user.id !== 'salemay')) {
+      return { success: false, error: 'Chỉ Quản Lý (maybmt) hoặc Sale (salemay) mới có quyền xóa hóa đơn!' };
     }
     const bills = await getCskhBills();
     const filtered = bills.filter((b) => b.id !== billId);

@@ -215,6 +215,32 @@ export default function StaffAccessGuard({ children }: { children: React.ReactNo
   }
 
   // --------------------------------------------------------------------------
+  // 2B. CSKH: CHỈ CHO PHÉP TÀI KHOẢN maybmt (admin) VÀ salemay (sale)
+  // --------------------------------------------------------------------------
+  if (pathname.startsWith('/cskh') && user.id !== 'maybmt' && user.id !== 'salemay') {
+    return (
+      <div className="max-w-md mx-auto my-16 p-8 bg-white rounded-2xl border border-rose-200 shadow-xl text-center space-y-4">
+        <div className="w-16 h-16 mx-auto bg-rose-100 text-rose-700 rounded-full flex items-center justify-center">
+          <ShieldAlert className="w-8 h-8" />
+        </div>
+        <h2 className="text-xl font-bold text-slate-800">Không Có Quyền Truy Cập CSKH</h2>
+        <p className="text-sm text-slate-600 leading-relaxed">
+          Module <strong>CSKH</strong> chỉ giới hạn cho tài khoản <strong>maybmt</strong> (Quản Lý) và <strong>salemay</strong> (Sale).
+        </p>
+        <div className="pt-2">
+          <Button
+            onClick={() => router.push('/')}
+            className="bg-orange-600 hover:bg-orange-700 text-white font-semibold flex items-center gap-2 mx-auto px-6 py-2.5 rounded-xl shadow-md"
+          >
+            <BellRing className="w-4 h-4" />
+            <span>Về Trang Chủ</span>
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  // --------------------------------------------------------------------------
   // 3. LỄ TÂN (receptionist): KHÔNG XEM ĐƯỢC DASHBOARD, LƯU TRỮ, CMS THƯỞNG
   // --------------------------------------------------------------------------
   if (

@@ -5,10 +5,10 @@ import { useRouter, usePathname } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { Moon, Zap } from 'lucide-react';
 
-const IDLE_TIMEOUT_MS = 10 * 60 * 1000; // 10 phút không tương tác -> Bật chế độ ngủ (Sleep Mode)
-const MIN_REFRESH_INTERVAL_MS = 4000; // Throttling: Tối thiểu 4 giây giữa các lần refresh
+const IDLE_TIMEOUT_MS = 10 * 60 * 1000; // 10 phút không tương tác -> Ngủ để tiết kiệm tài nguyên
+const MIN_REFRESH_INTERVAL_MS = 3000; // Throttling: Tối thiểu 3 giây giữa các lần refresh
 
-export default function AutoRefresh({ interval = 120000 }: { interval?: number }) {
+export default function AutoRefresh() {
   const router = useRouter();
   const pathname = usePathname();
   const pathnameRef = useRef(pathname);
@@ -22,7 +22,7 @@ export default function AutoRefresh({ interval = 120000 }: { interval?: number }
   const pendingRefreshRef = useRef(false);
   const idleTimerRef = useRef<NodeJS.Timeout | null>(null);
 
-  // Kích hoạt refresh với throttling & kiểm tra tab hiển thị
+  // Chỉ refresh khi có tín hiệu thay đổi dữ liệu thật (từ thao tác user khác)
   const triggerRefresh = useCallback(() => {
     if (document.hidden || isIdleRef.current) {
       pendingRefreshRef.current = true;
@@ -37,17 +37,7 @@ export default function AutoRefresh({ interval = 120000 }: { interval?: number }
     }
   }, [router]);
 
-  // Đánh thức ứng dụng từ chế độ ngủ
-  const wakeUp = useCallback(() => {
-    setIsIdle(false);
-    isIdleRef.current = false;
-    lastRefreshRef.current = Date.now();
-    pendingRefreshRef.current = false;
-    router.refresh();
-    resetIdleTimer();
-  }, [router]);
-
-  // Đặt lại đồng hồ đếm ngược khi có tương tác
+  // Đặt lại đồng hồ đếm ngược khi có tương tác thật của user
   const resetIdleTimer = useCallback(() => {
     if (idleTimerRef.current) clearTimeout(idleTimerRef.current);
     if (!isIdleRef.current) {
@@ -58,8 +48,19 @@ export default function AutoRefresh({ interval = 120000 }: { interval?: number }
     }
   }, []);
 
+  // Đánh thức ứng dụng khi user bấm tiếp tục
+  const wakeUp = useCallback(() => {
+    setIsIdle(false);
+    isIdleRef.current = false;
+    if (pendingRefreshRef.current) {
+      lastRefreshRef.current = Date.now();
+      pendingRefreshRef.current = false;
+      router.refresh();
+    }
+    resetIdleTimer();
+  }, [router, resetIdleTimer]);
+
   useEffect(() => {
-    // 1. Lắng nghe các thao tác của người dùng để tính thời gian rảnh (Idle)
     const activityEvents = ['mousedown', 'mousemove', 'keydown', 'scroll', 'touchstart', 'click'];
     const handleActivity = () => {
       if (!isIdleRef.current) {
@@ -70,11 +71,11 @@ export default function AutoRefresh({ interval = 120000 }: { interval?: number }
     activityEvents.forEach((ev) => window.addEventListener(ev, handleActivity, { passive: true }));
     resetIdleTimer();
 
-    // 2. Xử lý khi người dùng ẩn/hiện tab (Visibility & Focus)
+    // Chỉ refresh khi quay lại tab NẾU có thay đổi thật xảy ra lúc tab đang ẩn
     const handleVisibilityChange = () => {
       if (!document.hidden) {
         resetIdleTimer();
-        if (pendingRefreshRef.current || (Date.now() - lastRefreshRef.current > 30000)) {
+        if (pendingRefreshRef.current) {
           lastRefreshRef.current = Date.now();
           pendingRefreshRef.current = false;
           router.refresh();
@@ -82,90 +83,61 @@ export default function AutoRefresh({ interval = 120000 }: { interval?: number }
       }
     };
 
-    const handleFocus = () => {
-      if (!isIdleRef.current && (pendingRefreshRef.current || (Date.now() - lastRefreshRef.current > 30000))) {
-        lastRefreshRef.current = Date.now();
-        pendingRefreshRef.current = false;
-        router.refresh();
-      }
-    };
-
     document.addEventListener('visibilitychange', handleVisibilityChange);
-    window.addEventListener('focus', handleFocus);
 
-    // 3. Supabase Realtime WebSocket với bộ lọc thông minh theo từng trang (Smart Scoping)
-    const channel = supabase
-      .channel('app-global-realtime-sync')
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'bookings' },
-        (payload) => {
-          if (isIdleRef.current) return;
+    // Kênh Broadcast siêu nhẹ (~50 bytes): Không nhận nguyên cục JSON 200KB qua postgres_changes
+    const syncChannel = supabase
+      .channel('app-sync-broadcast')
+      .on('broadcast', { event: 'sync' }, ({ payload }) => {
+        if (isIdleRef.current) {
+          pendingRefreshRef.current = true;
+          return;
+        }
+        const scope = payload?.scope as string;
+        const currentPath = pathnameRef.current || '/';
 
-          const newRow = payload.new as any;
-          const oldRow = payload.old as any;
-          const rowId = (newRow?.id || oldRow?.id || '') as string;
-          const currentPath = pathnameRef.current || '/';
-
-          // A. Chat / AI config -> Bỏ qua
-          if (rowId === 'CONFIG_CHAT_MESSAGES' || rowId === 'CONFIG_AI') return;
-
-          // A2. CSKH -> Chỉ tải lại khi đang ở trang /cskh
-          if (rowId === 'CONFIG_CUSTOMERS' || rowId === 'CONFIG_CSKH_BILLS') {
-            if (currentPath.startsWith('/cskh')) {
-              triggerRefresh();
-            }
-            return;
+        if (scope === 'reception') {
+          if (currentPath === '/' || currentPath === '/floor-plan' || currentPath === '/dashboard') {
+            triggerRefresh();
           }
-
-          // B. Nhật ký Lễ tân -> Chỉ tải lại khi đang ở trang Lễ Tân (/) hoặc Sơ đồ bàn (/floor-plan)
-          if (rowId === 'CONFIG_RECEPTION') {
-            if (currentPath === '/' || currentPath === '/floor-plan') {
-              triggerRefresh();
-            }
-            return;
+          return;
+        }
+        if (scope === 'cms') {
+          if (currentPath.startsWith('/cms') || currentPath.startsWith('/nv')) {
+            triggerRefresh();
           }
-
-          // C. Hoa hồng nhân viên (CMS) -> Chỉ tải lại khi đang ở trang CMS hoặc NV
-          if (rowId === 'CONFIG_CMS') {
-            if (currentPath.startsWith('/cms') || currentPath.startsWith('/nv')) {
-              triggerRefresh();
-            }
-            return;
-          }
-
-          // D. Tồn kho Hải sản -> Chỉ tải lại khi đang ở trang Hải sản
-          if (rowId === 'CONFIG_SEAFOOD') {
-            if (currentPath === '/seafood') {
-              triggerRefresh();
-            }
-            return;
-          }
-
-          // E. Menu tiệc -> Chỉ tải lại khi đang ở trang Menu tiệc
-          if (rowId === 'CONFIG_PARTY_MENUS') {
-            if (currentPath === '/party-menu') {
-              triggerRefresh();
-            }
-            return;
-          }
-
-          // F. Bản ghi Đặt bàn thực tế (MAY-...) -> Ảnh hưởng các trang đặt bàn, bếp, sảnh, sơ đồ, lưu trữ
-          const isBookingPage = currentPath === '/' || 
-                                currentPath === '/bookings' || 
-                                currentPath === '/floor' || 
-                                currentPath === '/kitchen' || 
-                                currentPath === '/floor-plan' || 
-                                currentPath === '/archive' || 
-                                currentPath === '/dashboard';
+          return;
+        }
+        if (scope === 'seafood') {
+          if (currentPath === '/seafood') triggerRefresh();
+          return;
+        }
+        if (scope === 'party_menus') {
+          if (currentPath === '/party-menu') triggerRefresh();
+          return;
+        }
+        if (scope === 'cskh') {
+          if (currentPath.startsWith('/cskh')) triggerRefresh();
+          return;
+        }
+        if (scope === 'bookings') {
+          const isBookingPage =
+            currentPath === '/' ||
+            currentPath === '/bookings' ||
+            currentPath === '/floor' ||
+            currentPath === '/kitchen' ||
+            currentPath === '/floor-plan' ||
+            currentPath === '/archive' ||
+            currentPath === '/dashboard' ||
+            currentPath.startsWith('/cskh');
           if (isBookingPage) {
             triggerRefresh();
           }
         }
-      )
+      })
       .subscribe();
 
-    // 4. Kênh Broadcast cứu hộ: Cho phép Admin/Quản lý ra lệnh toàn bộ máy nhân viên tải lại trang ngay lập tức
+    // Kênh Broadcast cứu hộ: Admin ra lệnh tải lại trang
     const controlChannel = supabase
       .channel('system-control')
       .on('broadcast', { event: 'force-reload' }, () => {
@@ -173,23 +145,14 @@ export default function AutoRefresh({ interval = 120000 }: { interval?: number }
       })
       .subscribe();
 
-    // 5. Polling dự phòng siêu nhẹ (120 giây) - CHỈ CHẠY khi tab đang mở & người dùng không ngủ
-    const timer = setInterval(() => {
-      if (!document.hidden && !isIdleRef.current && (Date.now() - lastRefreshRef.current > 90000)) {
-        triggerRefresh();
-      }
-    }, interval);
-
     return () => {
       activityEvents.forEach((ev) => window.removeEventListener(ev, handleActivity));
       document.removeEventListener('visibilitychange', handleVisibilityChange);
-      window.removeEventListener('focus', handleFocus);
       if (idleTimerRef.current) clearTimeout(idleTimerRef.current);
-      clearInterval(timer);
-      supabase.removeChannel(channel);
+      supabase.removeChannel(syncChannel);
       supabase.removeChannel(controlChannel);
     };
-  }, [router, interval, resetIdleTimer, triggerRefresh]);
+  }, [router, resetIdleTimer, triggerRefresh]);
 
   if (!isIdle) return null;
 
@@ -214,7 +177,7 @@ export default function AutoRefresh({ interval = 120000 }: { interval?: number }
             Hệ Thống Đang Tạm Nghỉ
           </h2>
           <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-            Ứng dụng đã tự động ngắt kết nối ngầm sau 10 phút không có thao tác để tiết kiệm pin thiết bị và bảo vệ đường truyền mạng.
+            Ứng dụng đã tạm ngắt đồng bộ sau 10 phút không có thao tác để tiết kiệm băng thông và pin thiết bị.
           </p>
         </div>
 
@@ -227,10 +190,6 @@ export default function AutoRefresh({ interval = 120000 }: { interval?: number }
             <span>Chạm để tiếp tục làm việc</span>
           </button>
         </div>
-
-        <p className="text-[11px] text-slate-400">
-          (Bấm vào bất kỳ đâu trên màn hình để đánh thức)
-        </p>
       </div>
     </div>
   );

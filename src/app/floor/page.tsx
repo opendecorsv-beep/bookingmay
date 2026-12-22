@@ -5,7 +5,7 @@ import { Sparkles, Users, CheckCircle, MapPin, DoorOpen, Clock, Phone, AlertCirc
 import { Button } from "@/components/ui/button";
 
 import { redirect } from "next/navigation";
-import { setFloorStatus, fetchBookings, getAuthUserAction } from "@/app/actions";
+import { setFloorStatus, fetchRecentBookings, getAuthUserAction } from "@/app/actions";
 
 import { isBookingArchived, getVietnamNow, parseSpecialRequest, parseDecorRequest, DECOR_PACKAGE_NAMES } from "@/lib/bookingUtils";
 
@@ -29,7 +29,7 @@ export default async function FloorPage() {
     redirect('/nv/chat');
   }
 
-  const allBookings = await fetchBookings();
+  const allBookings = await fetchRecentBookings(7);
   const now = getVietnamNow();
   const pendingBookings = allBookings
     .filter(b => !isBookingArchived(b, now))

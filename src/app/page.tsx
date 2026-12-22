@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { fetchReceptionLogs, fetchBookings, getAuthUserAction } from "@/app/actions";
+import { fetchReceptionLogs, fetchRecentBookings, getAuthUserAction } from "@/app/actions";
 import ReceptionClient from "@/components/ReceptionClient";
 
 export const dynamic = 'force-dynamic';
@@ -15,7 +15,7 @@ export default async function ReceptionPage() {
 
   const [logs, allBookings] = await Promise.all([
     fetchReceptionLogs(),
-    fetchBookings()
+    fetchRecentBookings(7)
   ]);
 
   return (
