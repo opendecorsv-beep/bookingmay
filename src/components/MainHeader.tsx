@@ -33,7 +33,7 @@ export default function MainHeader() {
     );
   }
 
-  // 2. If staff role: ONLY Chat VIP is allowed
+  // 2. If staff role: restricted portal header
   if (user.role === 'staff') {
     return (
       <header className="bg-white border-b sticky top-0 z-20 shadow-2xs">

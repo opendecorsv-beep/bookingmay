@@ -44,7 +44,7 @@ type TimeFilter = 'today' | 'week' | 'month' | 'all';
 
 export default function NvClient({ initialCommissions, initialUser }: NvClientProps) {
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(initialUser);
-  const [commissions] = useState<CommissionEntry[]>(initialCommissions);
+  const commissions = initialCommissions;
   const [filter, setFilter] = useState<TimeFilter>('month');
   const [searchQuery, setSearchQuery] = useState('');
   const [viewingReceiptEntry, setViewingReceiptEntry] = useState<CommissionEntry | null>(null);

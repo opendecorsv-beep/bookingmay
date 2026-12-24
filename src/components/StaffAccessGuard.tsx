@@ -56,7 +56,7 @@ export default function StaffAccessGuard({ children }: { children: React.ReactNo
         } else if (res?.user) {
           // Điều hướng đúng theo phân quyền tài khoản:
           if (res.user.role === 'staff') {
-            window.location.href = '/nv/chat';
+            window.location.href = '/';
           } else if (res.user.role === 'receptionist') {
             if (
               pathname.startsWith('/dashboard') ||
@@ -188,9 +188,9 @@ export default function StaffAccessGuard({ children }: { children: React.ReactNo
   }
 
   // --------------------------------------------------------------------------
-  // 2. NHÂN VIÊN (staff): CHỈ TRUY CẬP MODULE CSKH (/cskh)
+  // 2. NHÂN VIÊN (staff): HIỆN KHÔNG CÓ MODULE ĐƯỢC PHÂN QUYỀN
   // --------------------------------------------------------------------------
-  if (user.role === 'staff' && pathname !== '/cskh') {
+  if (user.role === 'staff') {
     return (
       <div className="max-w-md mx-auto my-16 p-8 bg-white rounded-2xl border border-indigo-200 shadow-xl text-center space-y-4">
         <div className="w-16 h-16 mx-auto bg-indigo-100 text-indigo-700 rounded-full flex items-center justify-center">
@@ -198,18 +198,8 @@ export default function StaffAccessGuard({ children }: { children: React.ReactNo
         </div>
         <h2 className="text-xl font-bold text-slate-800">Quyền Truy Cập Bị Giới Hạn</h2>
         <p className="text-sm text-slate-600 leading-relaxed">
-          Tài khoản <strong>{user.name}</strong> (Nhân Viên) chỉ có quyền truy cập vào module <strong>CSKH (Chăm Sóc Khách Hàng)</strong>.
+          Tài khoản <strong>{user.name}</strong> (Nhân Viên) hiện chưa được cấp quyền truy cập module nào. Vui lòng liên hệ Quản Lý nếu cần cấp quyền.
         </p>
-        <div className="pt-2">
-          <Button 
-            onClick={() => router.push('/cskh')} 
-            className="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold flex items-center gap-2 mx-auto px-6 py-2.5 rounded-xl shadow-md"
-          >
-            <MessageSquare className="w-4 h-4" />
-            <span>Vào Module CSKH</span>
-            <ArrowRight className="w-4 h-4" />
-          </Button>
-        </div>
       </div>
     );
   }

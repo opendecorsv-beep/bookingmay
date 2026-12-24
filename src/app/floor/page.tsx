@@ -26,7 +26,7 @@ export default async function FloorPage() {
     return null;
   }
   if (user.role === 'staff') {
-    redirect('/nv/chat');
+    redirect('/');
   }
 
   const allBookings = await fetchRecentBookings(7);

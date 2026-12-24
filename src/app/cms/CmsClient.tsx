@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { 
   CommissionEntry, 
   CMS_STANDARD_PRODUCTS, 
@@ -73,6 +73,10 @@ interface CmsClientProps {
 
 export default function CmsClient({ initialCommissions, initialUser }: CmsClientProps) {
   const [commissions, setCommissions] = useState<CommissionEntry[]>(initialCommissions);
+
+  useEffect(() => {
+    setCommissions(initialCommissions);
+  }, [initialCommissions]);
   const todayStr = useMemo(() => getVietnamTodayString(), []);
   const dateCtx = useMemo(() => getVietnamDateContext(todayStr), [todayStr]);
   const [filterState, setFilterState] = useState<TimeFilterState>(() =>

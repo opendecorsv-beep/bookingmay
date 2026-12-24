@@ -10,7 +10,7 @@ export default async function FloorPlanPage() {
     return null;
   }
   if (user.role === 'staff') {
-    redirect('/nv/chat');
+    redirect('/');
   }
 
   const [allBookings, receptionLogs] = await Promise.all([

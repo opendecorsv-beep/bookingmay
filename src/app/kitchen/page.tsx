@@ -17,7 +17,7 @@ export default async function KitchenPage() {
     return null;
   }
   if (user.role === 'staff') {
-    redirect('/nv/chat');
+    redirect('/');
   }
 
   const allBookings = await fetchRecentBookings(7);

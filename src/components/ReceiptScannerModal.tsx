@@ -11,7 +11,9 @@ import {
   parseReceiptText, 
   DEMO_RECEIPT_RESULT 
 } from '@/lib/receiptParser';
-import { parseReceiptWithGeminiAction, getSystemGeminiApiKeyAction, saveSystemGeminiApiKeyAction } from '@/app/actions';
+import { parseReceiptWithGeminiAction, hasSystemGeminiApiKeyAction, saveSystemGeminiApiKeyAction } from '@/app/actions';
+
+let cachedSystemKeyConfigured: boolean | null = null;
 import { 
   Camera, 
   Upload, 
@@ -87,21 +89,16 @@ export default function ReceiptScannerModal({
 
   useEffect(() => {
     async function initKey() {
-      if (typeof window !== 'undefined') {
-        const savedKey = localStorage.getItem('may_gemini_api_key') || '';
-        if (savedKey) setGeminiApiKey(savedKey);
+      if (cachedSystemKeyConfigured !== null) {
+        setSystemKeySynced(cachedSystemKeyConfigured);
+        return;
       }
       try {
-        const sysKey = await getSystemGeminiApiKeyAction();
-        if (sysKey) {
-          setGeminiApiKey(sysKey);
-          if (typeof window !== 'undefined') {
-            localStorage.setItem('may_gemini_api_key', sysKey);
-          }
-          setSystemKeySynced(true);
-        }
+        const hasKey = await hasSystemGeminiApiKeyAction();
+        cachedSystemKeyConfigured = hasKey;
+        setSystemKeySynced(hasKey);
       } catch (err) {
-        console.error('Failed to load system key:', err);
+        console.error('Failed to check system key:', err);
       }
     }
     if (isOpen) {
@@ -165,7 +162,7 @@ export default function ReceiptScannerModal({
     }));
   };
 
-  // Save API key to both LocalStorage and Supabase central DB
+  // Save API key directly to Supabase central DB (never store raw key in localStorage)
   const handleSaveApiKey = async () => {
     const keyToSave = geminiApiKey.trim();
     if (!keyToSave) {
@@ -174,11 +171,10 @@ export default function ReceiptScannerModal({
     }
     setIsSavingKey(true);
     try {
-      if (typeof window !== 'undefined') {
-        localStorage.setItem('may_gemini_api_key', keyToSave);
-      }
       const res = await saveSystemGeminiApiKeyAction(keyToSave);
       if (res.success) {
+        cachedSystemKeyConfigured = true;
+        setGeminiApiKey('');
         setSavedKeySuccess(true);
         setSystemKeySynced(true);
         setScanError('');
@@ -371,7 +367,7 @@ export default function ReceiptScannerModal({
             >
               <Key className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Khóa AI</span>
-              {geminiApiKey ? (
+              {geminiApiKey || systemKeySynced ? (
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
               ) : (
                 <span className="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
@@ -387,7 +383,7 @@ export default function ReceiptScannerModal({
                   <Key className="w-4 h-4 text-amber-600" />
                   Cấu hình Google Gemini AI Key (Đồng bộ Cloud)
                 </span>
-                {geminiApiKey ? (
+                {geminiApiKey || systemKeySynced ? (
                   <span className="text-[10px] bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full font-bold flex items-center gap-1">
                     <CheckCircle2 className="w-3 h-3 text-emerald-600" /> Đã kết nối Supabase Cloud
                   </span>

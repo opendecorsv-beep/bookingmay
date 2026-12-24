@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { cookies } from 'next/headers';
-import { getBookings, getRecentBookings, addBooking, updateBookingData, deleteBookingData, updateKitchenStatus, updateFloorStatus, updateBookingStatus, updateReceptionStatus, getReceptionLogs, saveReceptionLogs, getPartyMenuSets, savePartyMenuSets, getStaffCommissions, saveStaffCommissions, getSystemGeminiApiKey, saveSystemGeminiApiKey, getCskhCustomers, saveCskhCustomers, getCskhBills, saveCskhBills } from '@/lib/store';
+import { getBookings, getRecentBookings, getBookingByIdFresh, addBooking, updateBookingData, deleteBookingData, updateKitchenStatus, updateFloorStatus, updateBookingStatus, updateReceptionStatus, getReceptionLogs, getReceptionLogsFresh, saveReceptionLogs, getPartyMenuSets, getPartyMenuSetsFresh, savePartyMenuSets, getStaffCommissions, getStaffCommissionsFresh, saveStaffCommissions, getSystemGeminiApiKey, saveSystemGeminiApiKey, getCskhCustomersFresh, saveCskhCustomers, getCskhBillsFresh, saveCskhBills } from '@/lib/store';
 import { Booking, BookingStatus, TaskStatus, ReceptionEntry, VisitStatus, ReceptionFeedback, PartyMenuSet, CommissionEntry, AuthUser, ReceiptScanResult, ReceiptItem, CustomerProfile, CskhBill } from '@/lib/data';
 import { KNOWN_ACCOUNTS, createSignedSessionToken, verifySignedSessionToken } from '@/lib/auth.server';
 import { normalizeRoomName, isSameRoom, getBookingTableCount, DECOR_PACKAGE_NAMES, DECOR_PACKAGE_CAPACITIES, getVietnamNow, getVietnamTodayString, checkDecorConflict, checkRoomBookingConflict } from '@/lib/bookingUtils';
@@ -117,9 +117,10 @@ export async function createNewBooking(data: Omit<Booking, 'id'>) {
 export async function updateExistingBooking(id: string, data: Partial<Omit<Booking, 'id'>>) {
   await verifyAuthPermission();
   if (data.dateTime || data.decorRequest || data.room) {
-    const bookings = await getBookings();
-    // if only one is updated, fetch the existing one to get the other field
-    const existing = bookings.find(b => b.id === id);
+    const [bookings, existing] = await Promise.all([
+      getRecentBookings(14),
+      getBookingByIdFresh(id),
+    ]);
     if (existing) {
       const dateTimeToCheck = data.dateTime || existing.dateTime;
       const decorToCheck = data.decorRequest !== undefined ? data.decorRequest : existing.decorRequest;
@@ -142,7 +143,7 @@ export async function updateExistingBooking(id: string, data: Partial<Omit<Booki
   // Tự động đồng bộ sang Lễ tân (CONFIG_RECEPTION):
   // Khi đổi phòng/bàn, số khách, tên khách hoặc thời gian tiệc, đồng bộ ngay lập tức sang lượt đón khách
   try {
-    const currentLogs = await getReceptionLogs();
+    const currentLogs = await getReceptionLogsFresh();
     let hasChanges = false;
     const updatedLogs = currentLogs.map(item => {
       if (item.bookingId === id) {
@@ -175,9 +176,8 @@ export async function updateExistingBooking(id: string, data: Partial<Omit<Booki
   revalidatePath('/floor-plan');
   revalidatePath('/archive');
   
-  const allBookings = await getBookings();
-  const updatedBooking = allBookings.find(b => b.id === id);
-  return { success: true, booking: updatedBooking };
+  const updatedBooking = await getBookingByIdFresh(id);
+  return { success: true, booking: updatedBooking || undefined };
 }
 
 export async function deleteBookingAction(id: string) {
@@ -186,7 +186,7 @@ export async function deleteBookingAction(id: string) {
 
   // Đồng bộ: nếu xóa booking, tự động xóa lượt đón khách lễ tân tương ứng
   try {
-    const currentLogs = await getReceptionLogs();
+    const currentLogs = await getReceptionLogsFresh();
     const updatedLogs = currentLogs.filter(item => item.bookingId !== id);
     if (updatedLogs.length !== currentLogs.length) {
       await saveReceptionLogs(updatedLogs);
@@ -206,7 +206,7 @@ export async function deleteBookingAction(id: string) {
 
 export async function transferReceptionRoomAction(id: string, newRoom: string) {
   await verifyCanAddOrReception();
-  const currentLogs = await getReceptionLogs();
+  const currentLogs = await getReceptionLogsFresh();
   let linkedBookingId: string | undefined;
   const normalizedNewRoom = normalizeRoomName(newRoom);
 
@@ -248,7 +248,7 @@ export async function setReceptionStatus(id: string, status: TaskStatus) {
   // Đồng bộ hai chiều: Khi Giám sát bấm Dọn xong (clean), đồng bộ lượt đón khách lễ tân sang 'left' (đã về)
   if (status === 'clean') {
     try {
-      const currentLogs = await getReceptionLogs();
+      const currentLogs = await getReceptionLogsFresh();
       let hasChange = false;
       const updatedLogs = currentLogs.map(item => {
         if (item.bookingId === id && item.status === 'dining') {
@@ -290,7 +290,7 @@ export async function cleanRoomTableAction(params: {
 
   try {
     // 1. Đồng bộ bên Lễ Tân (CONFIG_RECEPTION): chuyển trạng thái khách sang 'left' và cập nhật isCleaned
-    const currentLogs = await getReceptionLogs();
+    const currentLogs = await getReceptionLogsFresh();
     let receptionChanged = false;
     let linkedBookingIdFromLog: string | undefined;
 
@@ -320,7 +320,6 @@ export async function cleanRoomTableAction(params: {
     }
 
     // 2. Đồng bộ bên Đặt Bàn (bookings): chuyển receptionStatus & floorStatus sang 'clean' (nếu dọn xong) hoặc 'done' (nếu khách ra về chờ dọn)
-    const allBookings = await getBookings();
     const targetBookingIds = new Set<string>();
 
     if (bookingId) targetBookingIds.add(bookingId);
@@ -328,7 +327,8 @@ export async function cleanRoomTableAction(params: {
 
     // Nếu không truyền bookingId cụ thể, chỉ tìm các booking ĐÃ ĐƯỢC PHỤC VỤ (in_progress / done) trong phòng đó
     if (targetBookingIds.size === 0 && roomName && targetDate) {
-      allBookings.forEach(b => {
+      const recentBookings = await getRecentBookings(14);
+      recentBookings.forEach(b => {
         if (isSameRoom(b.room, roomName)) {
           const bDate = (b.dateTime || '').split('T')[0];
           if (bDate === targetDate && b.status !== 'cancelled' && b.receptionStatus !== 'clean') {
@@ -366,8 +366,7 @@ export async function cleanRoomTableAction(params: {
 
 export async function checkInBookingFromFloorAction(bookingId: string) {
   await verifyCanAddOrReception();
-  const allBookings = await getBookings();
-  const b = allBookings.find(item => item.id === bookingId);
+  const b = await getBookingByIdFresh(bookingId);
   if (!b) return { error: "Không tìm thấy thông tin tiệc" };
 
   const [datePart] = (b.dateTime || '').split('T');
@@ -405,8 +404,7 @@ export async function checkInBookingFromFloorAction(bookingId: string) {
 export async function revertCheckInBookingAction(bookingId: string) {
   try {
     await verifyCanAddOrReception();
-    const allBookings = await getBookings();
-    const b = allBookings.find(item => item.id === bookingId);
+    const b = await getBookingByIdFresh(bookingId);
     if (!b) return { error: "Không tìm thấy thông tin tiệc" };
 
     // 1. Chuyển trạng thái booking trở lại 'pending'
@@ -416,7 +414,7 @@ export async function revertCheckInBookingAction(bookingId: string) {
     });
 
     // 2. Xóa lượt đón khách tương ứng trong receptionLogs
-    const currentLogs = await getReceptionLogs();
+    const currentLogs = await getReceptionLogsFresh();
     const [bDate] = (b.dateTime || '').split('T');
     const cleanName = b.customerName.replace(/\[(VIP|SVIP)\]/g, '').trim();
     const updatedLogs = currentLogs.filter(item => {
@@ -447,7 +445,7 @@ export async function revertCheckInBookingAction(bookingId: string) {
 export async function revertCheckInReceptionAction(receptionId: string) {
   try {
     await verifyCanAddOrReception();
-    const currentLogs = await getReceptionLogs();
+    const currentLogs = await getReceptionLogsFresh();
     const target = currentLogs.find(l => l.id === receptionId);
     if (!target) return { error: "Không tìm thấy lượt đón khách" };
 
@@ -488,7 +486,7 @@ export async function resetCleanRoomAction(params: {
 
   try {
     // 1. Reset reception log isCleaned flag
-    const currentLogs = await getReceptionLogs();
+    const currentLogs = await getReceptionLogsFresh();
     let receptionChanged = false;
     const updatedLogs = currentLogs.map(item => {
       const isTarget = receptionId
@@ -512,12 +510,12 @@ export async function resetCleanRoomAction(params: {
     }
 
     // 2. Reset bookings
-    const allBookings = await getBookings();
     const targetBookingIds = new Set<string>();
     if (bookingId) targetBookingIds.add(bookingId);
 
     if (targetBookingIds.size === 0 && roomName && targetDate) {
-      allBookings.forEach(b => {
+      const recentBookings = await getRecentBookings(14);
+      recentBookings.forEach(b => {
         if (isSameRoom(b.room, roomName)) {
           const bDate = (b.dateTime || '').split('T')[0];
           if (bDate === targetDate && b.status !== 'cancelled' && b.receptionStatus === 'clean') {
@@ -578,8 +576,7 @@ export async function setBookingStatus(id: string, status: BookingStatus) {
 
 export async function restoreBookingAction(id: string) {
   await verifyAuthPermission();
-  const allBookings = await getBookings();
-  const existing = allBookings.find(b => b.id === id);
+  const existing = await getBookingByIdFresh(id);
   let updatedSpecialRequest = existing?.specialRequest || '';
   if (!updatedSpecialRequest.includes('[RESTORED]')) {
     updatedSpecialRequest = `${updatedSpecialRequest}\n[RESTORED]`.trim();
@@ -606,7 +603,7 @@ export async function fetchReceptionLogs(): Promise<ReceptionEntry[]> {
 
 export async function addReceptionEntryAction(data: Omit<ReceptionEntry, 'id' | 'createdAt' | 'updatedAt'>) {
   await verifyCanAddOrReception();
-  const currentLogs = await getReceptionLogs();
+  const currentLogs = await getReceptionLogsFresh();
   const now = new Date();
   const dateStr = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
   const randomSuffix = Math.floor(1000 + Math.random() * 9000).toString();
@@ -642,7 +639,7 @@ export async function addReceptionEntryAction(data: Omit<ReceptionEntry, 'id' | 
 
 export async function updateReceptionStatusAction(id: string, status: VisitStatus, feedback?: ReceptionFeedback) {
   await verifyCanAddOrReception();
-  const currentLogs = await getReceptionLogs();
+  const currentLogs = await getReceptionLogsFresh();
   let linkedBookingId: string | undefined;
 
   const updatedLogs = currentLogs.map(item => {
@@ -679,7 +676,7 @@ export async function updateReceptionStatusAction(id: string, status: VisitStatu
 
 export async function updateReceptionFeedbackAction(id: string, feedback: ReceptionFeedback) {
   await verifyCanAddOrReception();
-  const currentLogs = await getReceptionLogs();
+  const currentLogs = await getReceptionLogsFresh();
   let linkedBookingId: string | undefined;
 
   const updatedLogs = currentLogs.map(item => {
@@ -716,7 +713,7 @@ export async function updateReceptionFeedbackAction(id: string, feedback: Recept
 
 export async function deleteReceptionEntryAction(id: string) {
   await verifyCanAddOrReception();
-  const currentLogs = await getReceptionLogs();
+  const currentLogs = await getReceptionLogsFresh();
   const target = currentLogs.find(item => item.id === id);
   if (target?.bookingId) {
     await updateBookingData(target.bookingId, {
@@ -740,7 +737,7 @@ export async function fetchPartyMenuSetsAction(): Promise<PartyMenuSet[]> {
 
 export async function savePartyMenuSetAction(set: PartyMenuSet) {
   await verifyAuthPermission();
-  const currentSets = await getPartyMenuSets();
+  const currentSets = await getPartyMenuSetsFresh();
   const existingIdx = currentSets.findIndex(s => s.id === set.id);
   let updatedSets: PartyMenuSet[];
   if (existingIdx >= 0) {
@@ -758,7 +755,7 @@ export async function savePartyMenuSetAction(set: PartyMenuSet) {
 
 export async function deletePartyMenuSetAction(setId: string) {
   await verifyAuthPermission();
-  const currentSets = await getPartyMenuSets();
+  const currentSets = await getPartyMenuSetsFresh();
   const updatedSets = currentSets.filter(s => s.id !== setId);
   await savePartyMenuSets(updatedSets);
   revalidatePath('/');
@@ -796,7 +793,7 @@ export async function addStaffCommissionAction(data: {
     return { error: 'Chỉ tài khoản Giám Sát, Quản Lý hoặc Sale mới có quyền ghi nhận CMS thưởng!' };
   }
 
-  const currentCommissions = await getStaffCommissions();
+  const currentCommissions = await getStaffCommissionsFresh();
   const randomSuffix = Math.floor(1000 + Math.random() * 9000);
 
   const cleanData = { ...data };
@@ -830,12 +827,18 @@ export async function addStaffCommissionAction(data: {
   return { success: true, entry: newEntry };
 }
 
-export async function getSystemGeminiApiKeyAction(): Promise<string> {
+export async function hasSystemGeminiApiKeyAction(): Promise<boolean> {
   const user = await getAuthUserAction();
-  if (!user || (user.role !== 'admin' && user.role !== 'supervisor' && user.role !== 'sale')) {
-    return '';
+  if (!user || !['admin', 'supervisor', 'sale', 'receptionist'].includes(user.role)) {
+    return false;
   }
-  return getSystemGeminiApiKey();
+  const key = await getSystemGeminiApiKey();
+  return Boolean(key && key.trim().length > 0);
+}
+
+export async function getSystemGeminiApiKeyAction(): Promise<string> {
+  // Không trả raw API key ra client để tránh lộ khóa hệ thống
+  return '';
 }
 
 export async function saveSystemGeminiApiKeyAction(key: string): Promise<{ success: boolean; error?: string }> {
@@ -924,8 +927,8 @@ Trả về ĐÚNG JSON nguyên bản, ngắn gọn, súc tích để xử lý si
 }
 `;
 
-    // Sử dụng model Flash để tiết kiệm quota & tốc độ cao
-    const candidateModels = ['gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.5-flash-lite'];
+    // Sử dụng model Flash phổ biến trước để tránh gọi thừa model không tồn tại
+    const candidateModels = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-3.5-flash', 'gemini-3.5-flash-lite'];
     let res: Response | null = null;
     let lastError = '';
 
@@ -1067,7 +1070,7 @@ export async function deleteStaffCommissionAction(id: string) {
     return { error: 'Chỉ tài khoản Giám Sát hoặc Quản Lý mới có quyền xóa CMS thưởng!' };
   }
 
-  const currentCommissions = await getStaffCommissions();
+  const currentCommissions = await getStaffCommissionsFresh();
   const updated = currentCommissions.filter(item => item.id !== id);
   await saveStaffCommissions(updated);
   revalidatePath('/cms');
@@ -1132,7 +1135,7 @@ export async function upsertCskhCustomerAction(profile: {
       return { success: false, error: 'Số điện thoại không hợp lệ (cần ít nhất 9 số).' };
     }
 
-    const list = await getCskhCustomers();
+    const list = await getCskhCustomersFresh();
     const idx = list.findIndex((c) => normalizeVnPhone(c.phone) === cleanPhone);
     const nowIso = new Date().toISOString();
 
@@ -1189,13 +1192,13 @@ export async function addCskhBillAction(billInput: Omit<CskhBill, 'id' | 'create
       createdAt: new Date().toISOString(),
     };
 
-    const bills = await getCskhBills();
+    const bills = await getCskhBillsFresh();
     bills.unshift(newBill);
     await saveCskhBills(bills);
 
     // Tự động cập nhật vào danh bạ KH nếu có SĐT hợp lệ mà chưa tồn tại
     if (cleanPhone.length >= 9) {
-      const customers = await getCskhCustomers();
+      const customers = await getCskhCustomersFresh();
       const exists = customers.some((c) => normalizeVnPhone(c.phone) === cleanPhone);
       if (!exists) {
         customers.unshift({
@@ -1220,7 +1223,7 @@ export async function deleteCskhBillAction(billId: string): Promise<{ success: b
     if (!user || (user.id !== 'maybmt' && user.id !== 'salemay')) {
       return { success: false, error: 'Chỉ Quản Lý (maybmt) hoặc Sale (salemay) mới có quyền xóa hóa đơn!' };
     }
-    const bills = await getCskhBills();
+    const bills = await getCskhBillsFresh();
     const filtered = bills.filter((b) => b.id !== billId);
     await saveCskhBills(filtered);
     revalidatePath('/cskh');

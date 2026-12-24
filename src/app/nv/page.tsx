@@ -10,7 +10,7 @@ export default async function NvPage() {
     redirect('/');
   }
   if (user.role === 'staff') {
-    redirect('/nv/chat');
+    redirect('/');
   }
   if (user.role === 'receptionist') {
     redirect('/');

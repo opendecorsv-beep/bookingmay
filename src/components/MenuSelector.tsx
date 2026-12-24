@@ -8,7 +8,7 @@ import { Trash2, ChefHat, Settings, Plus } from 'lucide-react';
 import menuData from '@/lib/menuData.json';
 import { parsePriceToNumber } from '@/lib/bookingUtils';
 import { PartyMenuSet, defaultPartyMenuSets } from '@/lib/data';
-import { fetchPartyMenuSetsAction } from '@/app/actions';
+import { getCachedPartyMenuSetsClient } from '@/lib/partyMenuClientCache';
 import PartyMenuModal from './PartyMenuModal';
 
 type MenuItem = {
@@ -70,7 +70,7 @@ export default function MenuSelector({
 
   useEffect(() => {
     let mounted = true;
-    fetchPartyMenuSetsAction().then(res => {
+    getCachedPartyMenuSetsClient().then(res => {
       if (mounted && res && res.length > 0) {
         setPartySets(res);
       }

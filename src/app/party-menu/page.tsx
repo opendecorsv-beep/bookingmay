@@ -10,7 +10,7 @@ export default async function PartyMenuPage() {
     return null;
   }
   if (user.role === 'staff') {
-    redirect('/nv/chat');
+    redirect('/');
   }
 
   const partyMenuSets = await fetchPartyMenuSetsAction();

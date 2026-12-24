@@ -769,4 +769,47 @@ export async function saveCskhBills(bills: CskhBill[]): Promise<void> {
   await broadcastRealtimeSync('cskh');
 }
 
+// ---------------------------------------------------------------------------
+// FRESH (UNCACHED) READERS CHO LUỒNG GHI (READ-MODIFY-WRITE CHỐNG GHI ĐÈ)
+// ---------------------------------------------------------------------------
+
+export async function getReceptionLogsFresh(): Promise<ReceptionEntry[]> {
+  return fetchReceptionLogsUncached();
+}
+
+export async function getStaffCommissionsFresh(): Promise<CommissionEntry[]> {
+  return fetchStaffCommissionsUncached();
+}
+
+export async function getCskhCustomersFresh(): Promise<CustomerProfile[]> {
+  return fetchCskhCustomersUncached();
+}
+
+export async function getCskhBillsFresh(): Promise<CskhBill[]> {
+  return fetchCskhBillsUncached();
+}
+
+export async function getPartyMenuSetsFresh(): Promise<PartyMenuSet[]> {
+  return fetchPartyMenuSetsUncached();
+}
+
+export async function getBookingByIdFresh(id: string): Promise<Booking | null> {
+  const query = supabase
+    .from('bookings')
+    .select('id, customerName, phone, dateTime, guestsCount, room, menu, specialRequest, decorRequest, status, receptionStatus, kitchenStatus, floorStatus')
+    .eq('id', id)
+    .maybeSingle();
+
+  const res = await withTimeout(query, 8000, { data: null as any, error: 'TIMEOUT' as any });
+  if (res.error) {
+    throw new Error(`Supabase booking fetch by id failed: ${res.error?.message || res.error}`);
+  }
+  if (!res.data) return null;
+  const b: any = res.data;
+  return {
+    ...b,
+    menu: typeof b.menu === 'string' ? JSON.parse(b.menu) : (b.menu || [])
+  } as Booking;
+}
+
 

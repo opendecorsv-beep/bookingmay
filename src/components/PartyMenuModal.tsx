@@ -25,7 +25,8 @@ import {
   BookOpen
 } from 'lucide-react';
 import { PartyMenuSet, PartyMenuItem, defaultPartyMenuSets } from '@/lib/data';
-import { fetchPartyMenuSetsAction, savePartyMenuSetAction, deletePartyMenuSetAction } from '@/app/actions';
+import { savePartyMenuSetAction, deletePartyMenuSetAction } from '@/app/actions';
+import { getCachedPartyMenuSetsClient, setCachedPartyMenuSetsClient } from '@/lib/partyMenuClientCache';
 import { parsePriceToNumber } from '@/lib/bookingUtils';
 import { useAuth } from '@/context/AuthContext';
 
@@ -49,7 +50,7 @@ export default function PartyMenuModal({ isOpen, onClose, onSelectSet }: PartyMe
   useEffect(() => {
     if (isOpen) {
       setIsLoading(true);
-      fetchPartyMenuSetsAction()
+      getCachedPartyMenuSetsClient()
         .then((data) => {
           if (data && data.length > 0) {
             setSets(data);
@@ -105,6 +106,7 @@ export default function PartyMenuModal({ isOpen, onClose, onSelectSet }: PartyMe
         await deletePartyMenuSetAction(id);
         const remaining = sets.filter(s => s.id !== id);
         setSets(remaining);
+        setCachedPartyMenuSetsClient(remaining);
         if (remaining.length > 0) {
           setActiveSetId(remaining[0].id);
         }
@@ -142,12 +144,15 @@ export default function PartyMenuModal({ isOpen, onClose, onSelectSet }: PartyMe
       await savePartyMenuSetAction(setPayload);
       setSets(prev => {
         const idx = prev.findIndex(s => s.id === setPayload.id);
+        let updated: PartyMenuSet[];
         if (idx >= 0) {
-          const updated = [...prev];
+          updated = [...prev];
           updated[idx] = setPayload;
-          return updated;
+        } else {
+          updated = [...prev, setPayload];
         }
-        return [...prev, setPayload];
+        setCachedPartyMenuSetsClient(updated);
+        return updated;
       });
       setActiveSetId(setPayload.id);
       setIsEditing(false);

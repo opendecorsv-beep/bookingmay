@@ -10,7 +10,7 @@ export default async function CmsPage() {
     return null;
   }
   if (user.role === 'staff') {
-    redirect('/nv/chat');
+    redirect('/');
   }
   if (user.role === 'receptionist') {
     redirect('/');

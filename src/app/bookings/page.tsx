@@ -21,7 +21,7 @@ export default async function BookingsPage() {
     return null;
   }
   if (user.role === 'staff') {
-    redirect('/nv/chat');
+    redirect('/');
   }
 
   const bookings = await fetchRecentBookings(7);
