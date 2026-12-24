@@ -1120,6 +1120,7 @@ function normalizeVnPhone(raw: string): string {
 export async function upsertCskhCustomerAction(profile: {
   phone: string;
   name: string;
+  previousName?: string;
   isVIP?: boolean;
   source?: string;
   note?: string;
@@ -1131,20 +1132,33 @@ export async function upsertCskhCustomerAction(profile: {
     }
 
     const cleanPhone = normalizeVnPhone(profile.phone);
-    if (cleanPhone.length < 9) {
-      return { success: false, error: 'Số điện thoại không hợp lệ (cần ít nhất 9 số).' };
+    const hasValidPhone = cleanPhone.length >= 9;
+    const cleanName = (profile.name || '').trim();
+    const prevNameNorm = (profile.previousName || cleanName).trim().toLowerCase();
+
+    if (!hasValidPhone && !cleanName) {
+      return { success: false, error: 'Vui lòng nhập Tên hoặc Số điện thoại khách hàng.' };
     }
 
     const list = await getCskhCustomersFresh();
-    const idx = list.findIndex((c) => normalizeVnPhone(c.phone) === cleanPhone);
+    let idx = -1;
+    if (hasValidPhone) {
+      idx = list.findIndex((c) => normalizeVnPhone(c.phone) === cleanPhone);
+    }
+    if (idx === -1 && prevNameNorm) {
+      idx = list.findIndex(
+        (c) => normalizeVnPhone(c.phone).length < 9 && (c.name || '').trim().toLowerCase() === prevNameNorm
+      );
+    }
+
     const nowIso = new Date().toISOString();
 
     let saved: CustomerProfile;
     if (idx >= 0) {
       saved = {
         ...list[idx],
-        phone: cleanPhone,
-        name: (profile.name || list[idx].name).trim(),
+        phone: hasValidPhone ? cleanPhone : '',
+        name: cleanName || list[idx].name || 'Khách hàng',
         isVIP: profile.isVIP !== undefined ? profile.isVIP : list[idx].isVIP,
         source: profile.source !== undefined ? profile.source : list[idx].source,
         note: profile.note !== undefined ? profile.note : list[idx].note,
@@ -1153,8 +1167,8 @@ export async function upsertCskhCustomerAction(profile: {
       list[idx] = saved;
     } else {
       saved = {
-        phone: cleanPhone,
-        name: (profile.name || 'Khách hàng').trim(),
+        phone: hasValidPhone ? cleanPhone : '',
+        name: cleanName || 'Khách hàng',
         isVIP: Boolean(profile.isVIP),
         source: profile.source || '',
         note: profile.note || '',
@@ -1164,10 +1178,96 @@ export async function upsertCskhCustomerAction(profile: {
     }
 
     await saveCskhCustomers(list);
+
+    // Nếu bổ sung SĐT mới cho khách trước đó chưa có SĐT, đồng bộ sang các hóa đơn trùng tên chưa có SĐT
+    if (hasValidPhone && prevNameNorm) {
+      const bills = await getCskhBillsFresh();
+      let billsChanged = false;
+      const updatedBills = bills.map((b) => {
+        const bPhoneNorm = normalizeVnPhone(b.phone);
+        const bNameNorm = (b.customerName || '').trim().toLowerCase();
+        if (bPhoneNorm.length < 9 && bNameNorm === prevNameNorm) {
+          billsChanged = true;
+          return {
+            ...b,
+            phone: cleanPhone,
+            customerName: cleanName || b.customerName,
+          };
+        }
+        return b;
+      });
+      if (billsChanged) {
+        await saveCskhBills(updatedBills);
+      }
+    }
+
     revalidatePath('/cskh');
     return { success: true, customer: saved };
   } catch (err: any) {
     return { success: false, error: err.message || 'Lỗi lưu thông tin khách hàng' };
+  }
+}
+
+export async function updateCskhBillAction(
+  billId: string,
+  updates: {
+    date?: string;
+    customerName?: string;
+    phone?: string;
+    tableName?: string;
+    guestsCount?: number;
+    totalAmount?: number;
+    note?: string;
+  }
+): Promise<{ success: boolean; bill?: CskhBill; error?: string }> {
+  try {
+    const user = await getAuthUserAction();
+    if (!user || (user.id !== 'maybmt' && user.id !== 'salemay')) {
+      return { success: false, error: 'Chỉ tài khoản maybmt (Admin) và salemay mới có quyền sửa hóa đơn!' };
+    }
+
+    const bills = await getCskhBillsFresh();
+    const idx = bills.findIndex((b) => b.id === billId);
+    if (idx === -1) {
+      return { success: false, error: 'Không tìm thấy hóa đơn cần sửa.' };
+    }
+
+    const existing = bills[idx];
+    const cleanPhone = updates.phone !== undefined ? normalizeVnPhone(updates.phone) : existing.phone;
+    const cleanName = updates.customerName !== undefined ? updates.customerName.trim() : existing.customerName;
+
+    const updated: CskhBill = {
+      ...existing,
+      date: updates.date !== undefined ? updates.date : existing.date,
+      customerName: cleanName || existing.customerName,
+      phone: updates.phone !== undefined ? (cleanPhone.length >= 9 ? cleanPhone : updates.phone.trim()) : existing.phone,
+      tableName: updates.tableName !== undefined ? updates.tableName.trim() : existing.tableName,
+      guestsCount: updates.guestsCount !== undefined ? (Number(updates.guestsCount) || undefined) : existing.guestsCount,
+      totalAmount: updates.totalAmount !== undefined ? (Number(updates.totalAmount) || 0) : existing.totalAmount,
+      note: updates.note !== undefined ? updates.note.trim() : existing.note,
+    };
+
+    bills[idx] = updated;
+    await saveCskhBills(bills);
+
+    // Tự động thêm vào danh bạ KH nếu SĐT mới hợp lệ mà chưa tồn tại
+    if (cleanPhone.length >= 9) {
+      const customers = await getCskhCustomersFresh();
+      const exists = customers.some((c) => normalizeVnPhone(c.phone) === cleanPhone);
+      if (!exists) {
+        customers.unshift({
+          phone: cleanPhone,
+          name: updated.customerName || 'Khách hàng',
+          updatedAt: new Date().toISOString(),
+        });
+        await saveCskhCustomers(customers);
+      }
+    }
+
+    revalidatePath('/cskh');
+    return { success: true, bill: updated };
+  } catch (err: any) {
+    return { success: false, error: err.message || 'Lỗi cập nhật hóa đơn' };
   }
 }
 
